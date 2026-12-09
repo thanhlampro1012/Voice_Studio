@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "theme": "dark",
+  "language": "vi",
+  "startWithWindows": false,
+  "minimizeToTray": true,
+  "hotkey": null,
+  "quality": "balanced",
+  "inputEndpointId": null,
+  "monitorEndpointId": null,
+  "virtualRenderEndpointId": null,
+  "monitorEnabled": false,
+  "virtualRouteEnabled": false,
+  "masterMute": false,
+  "recordingDirectory": null,
+  "presetId": "factory-clean",
+  "voice": {
+    "inputGainDb": 0,
+    "pitchSemitones": 0,
+    "gateEnabled": true,
+    "gateThresholdDb": -55,
+    "eqLowDb": 0,
+    "eqMidDb": 0,
+    "eqHighDb": 0,
+    "compressorThresholdDb": -18,
+    "compressorRatio": 2,
+    "echoDelayMs": 150,
+    "echoFeedback": 0.2,
+    "echoWet": 0,
+    "reverbWet": 0,
+    "correction": {
+      "enabled": false,
+      "key": "C",
+      "scale": "chromatic",
+      "strength": 0.5,
+      "retuneMs": 100
+    }
+  },
+  "routing": {
+    "monitorVolume": 0.5,
+    "backingVolume": 0.4,
+    "boardVolume": 0.4,
+    "backingToCable": false,
+    "boardToCable": false,
+    "backingToRecording": false,
+    "boardToRecording": false
+  }
+}
