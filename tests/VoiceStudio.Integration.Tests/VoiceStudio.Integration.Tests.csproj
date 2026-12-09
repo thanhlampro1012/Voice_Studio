@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>VoiceStudio.Integration.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VoiceStudio.Core\VoiceStudio.Core.csproj" />
+    <ProjectReference Include="..\..\src\VoiceStudio.Audio\VoiceStudio.Audio.csproj" />
+    <ProjectReference Include="..\..\src\VoiceStudio.Storage\VoiceStudio.Storage.csproj" />
+  </ItemGroup>
+</Project>
