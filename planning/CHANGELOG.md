@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **M0 (`0.1.0-m0`, `V00` + `V01`) — 2026-12-09 (IN REVIEW):**
+  - Initialized `.NET 10 LTS` (`10.0.405`) solution `VoiceStudio.sln` (`Core`, `Dsp`, `Storage`, `Audio`, `App` WPF OFF shell, `Core.Tests`, `Dsp.Tests`, `Integration.Tests`).
+  - Pinned `NAudio.Wasapi 3.3.0` (MIT, pulls `NAudio.Core 3.3.0` MIT) with `packages.lock.json` (`win-x64`), `THIRD_PARTY_NOTICES.md`, `ADR-001`, PowerShell build/test/package/benchmark scripts, and GitHub Actions Windows CI.
+  - Verified Release locked-mode build (0 warnings/errors), 17/17 deterministic tests, smoke packaging (`Lite ZIP 0.52 MiB`, `Standalone ZIP 60.65 MiB`), Unicode-path launch, and single-instance clean exit. Hardware/clean-PC gates remain `NOT RUN`.
 - Tài liệu thiết kế MVP v1.0, 09/12/2026.
 - Chưa có implementation; chưa chạy test ứng dụng.
 
