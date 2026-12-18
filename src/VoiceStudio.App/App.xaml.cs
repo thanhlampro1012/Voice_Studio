@@ -24,8 +24,15 @@ public partial class App : Application
     private WavFileRecorder? _recorder;
     private RecordingPreviewPlayer? _previewPlayer;
     private QuickCheckController? _quickCheck;
+    private AuxiliaryPreviewMonitor? _auxPreview;
+    private CableLoopbackProbe? _cableProbe;
     private MainViewModel? _viewModel;
     private TrayIconManager? _trayManager;
+
+    private MenuItem? _trayOpenItem;
+    private MenuItem? _trayLiveItem;
+    private MenuItem? _trayMuteItem;
+    private MenuItem? _trayExitItem;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -61,6 +68,8 @@ public partial class App : Application
         _recorder = new WavFileRecorder();
         _previewPlayer = new RecordingPreviewPlayer(_logger);
         _quickCheck = new QuickCheckController(_audioSession.StateMachine, _deviceService, () => new VoiceDspGraph(), _logger);
+        _auxPreview = new AuxiliaryPreviewMonitor(_deviceService, _karaoke, _soundboard, _logger);
+        _cableProbe = new CableLoopbackProbe(_deviceService, _logger);
 
         var presetStore = new JsonPresetStore(logger: _logger);
         var recordingIndex = new RecordingIndexStore();
@@ -79,9 +88,12 @@ public partial class App : Application
             _logger,
             loadOutcome.Settings,
             settingsPath,
+            auxPreview: _auxPreview,
+            cableProbe: _cableProbe,
             skipHardwareProbeForSmokeTest: smokeExit);
 
         _viewModel.ThemeRequested += ApplyStudioTheme;
+        _viewModel.LanguageChanged += _ => UpdateTrayMenuHeaders(_viewModel);
 
         var window = new MainWindow(_viewModel, smokeExit);
         MainWindow = window;
@@ -103,7 +115,6 @@ public partial class App : Application
 
         if (isLight)
         {
-            // Light theme per docs/02_UX.md (#F4F5F6 bg, #20242A text, WCAG AA teal #178273)
             SetBrush("BgPrimaryBrush", 0xF4, 0xF5, 0xF6);
             SetBrush("BgPanelBrush", 0xFF, 0xFF, 0xFF);
             SetBrush("BgInputBrush", 0xEC, 0xEF, 0xF3);
@@ -118,7 +129,6 @@ public partial class App : Application
         }
         else
         {
-            // Dark theme per docs/02_UX.md (#15171A bg, #202328 panel, #E9EDF0 text, #46B9A8 teal)
             SetBrush("BgPrimaryBrush", 0x15, 0x17, 0x1A);
             SetBrush("BgPanelBrush", 0x20, 0x23, 0x28);
             SetBrush("BgInputBrush", 0x28, 0x2C, 0x34);
@@ -143,28 +153,38 @@ public partial class App : Application
     private void InitializeSystemTray(MainWindow window, MainViewModel vm)
     {
         var menu = new ContextMenu();
-        var openItem = new MenuItem { Header = "Mở Voice Studio" };
-        openItem.Click += (_, _) => window.RestoreFromTray();
+        _trayOpenItem = new MenuItem();
+        _trayOpenItem.Click += (_, _) => window.RestoreFromTray();
 
-        var toggleLiveItem = new MenuItem { Header = "Bắt đầu / Dừng Live" };
-        toggleLiveItem.Click += (_, _) => _ = vm.ToggleLiveAsync();
+        _trayLiveItem = new MenuItem();
+        _trayLiveItem.Click += (_, _) => _ = vm.ToggleLiveAsync();
 
-        var muteItem = new MenuItem { Header = "Tắt / Bật tiếng Master" };
-        muteItem.Click += (_, _) => vm.MasterMute = !vm.MasterMute;
+        _trayMuteItem = new MenuItem();
+        _trayMuteItem.Click += (_, _) => vm.MasterMute = !vm.MasterMute;
 
-        var exitItem = new MenuItem { Header = "Thoát hẳn ứng dụng" };
-        exitItem.Click += (_, _) => window.RequestExplicitExit();
+        _trayExitItem = new MenuItem();
+        _trayExitItem.Click += (_, _) => window.RequestExplicitExit();
 
-        menu.Items.Add(openItem);
+        UpdateTrayMenuHeaders(vm);
+
+        menu.Items.Add(_trayOpenItem);
         menu.Items.Add(new Separator());
-        menu.Items.Add(toggleLiveItem);
-        menu.Items.Add(muteItem);
+        menu.Items.Add(_trayLiveItem);
+        menu.Items.Add(_trayMuteItem);
         menu.Items.Add(new Separator());
-        menu.Items.Add(exitItem);
+        menu.Items.Add(_trayExitItem);
 
         _trayManager = new TrayIconManager();
         _trayManager.OpenRequested += (_, _) => Dispatcher.BeginInvoke(window.RestoreFromTray);
         _trayManager.Initialize(menu);
+    }
+
+    private void UpdateTrayMenuHeaders(MainViewModel vm)
+    {
+        if (_trayOpenItem is not null) _trayOpenItem.Header = vm.Strings.TrayOpen;
+        if (_trayLiveItem is not null) _trayLiveItem.Header = vm.Strings.TrayToggleLive;
+        if (_trayMuteItem is not null) _trayMuteItem.Header = vm.Strings.TrayToggleMute;
+        if (_trayExitItem is not null) _trayExitItem.Header = vm.Strings.TrayExit;
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -173,6 +193,7 @@ public partial class App : Application
         {
             _trayManager?.Dispose();
             _viewModel?.Dispose();
+            _auxPreview?.Dispose();
             _quickCheck?.Dispose();
             _previewPlayer?.Dispose();
             _karaoke?.Dispose();

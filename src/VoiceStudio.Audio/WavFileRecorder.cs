@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using VoiceStudio.Core.Audio;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 
 namespace VoiceStudio.Audio;
@@ -242,18 +243,8 @@ public sealed class WavFileRecorder : IRecorder
 
         lock (_lifecycleLock)
         {
-            try
-            {
-                _fileStream?.Flush(flushToDisk: true);
-            }
-            catch { }
-
-            try
-            {
-                _fileStream?.Dispose();
-            }
-            catch { }
-
+            SafeGuard.TryHardwareStop(() => _fileStream?.Flush(flushToDisk: true), context: "WavPartialFlush");
+            SafeGuard.TryDispose(_fileStream, context: "WavPartialStream");
             _fileStream = null;
             CleanupWorkerHandlesNoLock();
             _state = RecordState.Idle;
@@ -494,7 +485,7 @@ public sealed class WavFileRecorder : IRecorder
                 }
             }
         }
-        catch
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
         }
 

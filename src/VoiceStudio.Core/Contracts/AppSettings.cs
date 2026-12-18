@@ -82,6 +82,9 @@ public sealed class VoiceSettings
     [JsonPropertyName("characterMode")]
     public string? CharacterMode { get; set; }
 
+    [JsonPropertyName("deEsserEnabled")]
+    public bool DeEsserEnabled { get; set; } = true;
+
     [JsonPropertyName("correction")]
     public PitchCorrectionSettings Correction { get; set; } = new();
 
@@ -101,6 +104,7 @@ public sealed class VoiceSettings
         EchoWet = EchoWet,
         ReverbWet = ReverbWet,
         CharacterMode = CharacterMode,
+        DeEsserEnabled = DeEsserEnabled,
         Correction = Correction?.Clone() ?? new PitchCorrectionSettings()
     };
 }
@@ -158,6 +162,12 @@ public sealed class AppSettings
 
     [JsonPropertyName("minimizeToTray")]
     public bool MinimizeToTray { get; set; } = true;
+
+    [JsonPropertyName("onboardingCompleted")]
+    public bool OnboardingCompleted { get; set; }
+
+    [JsonPropertyName("reduceMotion")]
+    public bool? ReduceMotion { get; set; }
 
     [JsonPropertyName("hotkey")]
     public HotkeyBinding? Hotkey { get; set; }

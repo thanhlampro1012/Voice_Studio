@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 using VoiceStudio.Core.Presets;
 
@@ -152,11 +153,7 @@ public sealed class JsonPresetStore : IPresetStore
         }
 
         File.Delete(targetPath);
-        var bak = targetPath + ".bak";
-        if (File.Exists(bak))
-        {
-            try { File.Delete(bak); } catch { }
-        }
+        SafeGuard.TryDeleteFile(targetPath + ".bak", _logger);
         return true;
     }
 
@@ -309,10 +306,7 @@ public sealed class JsonPresetStore : IPresetStore
         }
         finally
         {
-            if (File.Exists(tempPath))
-            {
-                try { File.Delete(tempPath); } catch { }
-            }
+            SafeGuard.TryDeleteFile(tempPath);
         }
     }
 

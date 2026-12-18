@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 
 namespace VoiceStudio.Storage;
 
@@ -178,10 +179,7 @@ public sealed class RecordingIndexStore
         }
         finally
         {
-            if (File.Exists(tempPath))
-            {
-                try { File.Delete(tempPath); } catch { }
-            }
+            SafeGuard.TryDeleteFile(tempPath);
         }
     }
 

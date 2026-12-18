@@ -27,7 +27,7 @@
         "type": "Project",
         "dependencies": {
           "NAudio.Wasapi": "[3.3.0, )",
-          "VoiceStudio.Core": "[0.1.0-m0, )"
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
         }
       },
       "voicestudio.core": {
@@ -36,13 +36,13 @@
       "voicestudio.dsp": {
         "type": "Project",
         "dependencies": {
-          "VoiceStudio.Core": "[0.1.0-m0, )"
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
         }
       },
       "voicestudio.storage": {
         "type": "Project",
         "dependencies": {
-          "VoiceStudio.Core": "[0.1.0-m0, )"
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
         }
       }
     },

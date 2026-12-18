@@ -78,6 +78,8 @@ public static class SettingsValidator
             Language = NormalizeChoice(input.Language, "vi", ["vi", "en"], ref clamped),
             StartWithWindows = input.StartWithWindows,
             MinimizeToTray = input.MinimizeToTray,
+            OnboardingCompleted = input.OnboardingCompleted,
+            ReduceMotion = input.ReduceMotion,
             Hotkey = input.Hotkey,
             Quality = NormalizeChoice(input.Quality, "balanced", ["safe", "balanced"], ref clamped),
             InputEndpointId = string.IsNullOrWhiteSpace(input.InputEndpointId) ? null : input.InputEndpointId.Trim(),

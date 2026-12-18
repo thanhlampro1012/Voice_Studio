@@ -93,6 +93,26 @@ public sealed class FakeAudioSession : IAudioSession
         return Task.CompletedTask;
     }
 
+    public async Task<bool> RebindRoutesIfLiveAsync(AppSettings settings, CancellationToken cancellationToken)
+    {
+        if (State != EngineState.Live)
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(settings.MonitorEndpointId) &&
+            settings.MonitorEndpointId == settings.VirtualRenderEndpointId &&
+            settings.MonitorEnabled && settings.VirtualRouteEnabled)
+        {
+            _sm.Fail(AudioErrorCode.RouteLoop, "Duplicate monitor and cable endpoint.");
+            StateChanged?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
+
+        await StopAsync(cancellationToken);
+        return await StartAsync(settings, cancellationToken);
+    }
+
     public void UpdateSettings(AppSettings settings)
     {
     }
@@ -111,6 +131,11 @@ public sealed class FakeAudioSession : IAudioSession
 
     public void SetBypass(bool bypass)
     {
+    }
+
+    public void ResetClipCounter()
+    {
+        CurrentMeter = CurrentMeter with { ClipCount = 0 };
     }
 
     public void Dispose()

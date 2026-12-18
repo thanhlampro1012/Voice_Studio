@@ -18,7 +18,8 @@ public sealed record AudioDeviceInfo(
     bool IsAvailable,
     AudioFormatInfo? NativeFormat,
     bool IsLikelyVirtualCable = false,
-    bool IsLikelySpeaker = false);
+    bool IsLikelySpeaker = false,
+    bool IsLikelyBluetooth = false);
 
 public sealed record MeterSnapshot(
     float InputPeakDbfs,
@@ -62,7 +63,8 @@ public sealed record RouteValidationResult(
     AudioErrorCode ErrorCode,
     string Message,
     bool HasSpeakerFeedbackWarning = false,
-    bool HasMissingVirtualCableWarning = false);
+    bool HasMissingVirtualCableWarning = false,
+    bool HasBluetoothLatencyWarning = false);
 
 public sealed record PresetDefinition(
     string Id,

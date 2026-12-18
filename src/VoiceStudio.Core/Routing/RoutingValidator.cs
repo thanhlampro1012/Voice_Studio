@@ -23,6 +23,29 @@ public static class RoutingValidator
         "speaker", "loa", "hdmi", "displayport", "monitor audio"
     ];
 
+    private static readonly string[] BluetoothKeywords =
+    [
+        "bluetooth", "hands-free", "hf audio", "airpods", "galaxy buds", "wh-1000", "wf-1000", "le audio", "a2dp", "bthhfenum"
+    ];
+
+    public static bool IsLikelyBluetoothName(string? friendlyName)
+    {
+        if (string.IsNullOrWhiteSpace(friendlyName))
+        {
+            return false;
+        }
+
+        foreach (var kw in BluetoothKeywords)
+        {
+            if (friendlyName.Contains(kw, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static bool IsLikelyVirtualCableName(string? friendlyName)
     {
         if (string.IsNullOrWhiteSpace(friendlyName))
@@ -179,12 +202,17 @@ public static class RoutingValidator
         var speakerWarning = monitorDevice is not null &&
             (monitorDevice.IsLikelySpeaker || IsLikelySpeakerName(monitorDevice.FriendlyName));
 
+        var bluetoothWarning =
+            inputDevice.IsLikelyBluetooth || IsLikelyBluetoothName(inputDevice.FriendlyName) ||
+            (monitorDevice is not null && (monitorDevice.IsLikelyBluetooth || IsLikelyBluetoothName(monitorDevice.FriendlyName)));
+
         return new RouteValidationResult(
             true,
             AudioErrorCode.None,
             "Cấu hình đường âm thanh hợp lệ.",
             HasSpeakerFeedbackWarning: speakerWarning,
-            HasMissingVirtualCableWarning: !hasAnyVirtualCable);
+            HasMissingVirtualCableWarning: !hasAnyVirtualCable,
+            HasBluetoothLatencyWarning: bluetoothWarning);
     }
 
     public static bool IsSameVirtualCablePair(string? captureName, string? renderName)

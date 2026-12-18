@@ -2,6 +2,7 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using VoiceStudio.Core.Audio;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 using VoiceStudio.Core.Routing;
 using VoiceStudio.Core.Session;
@@ -147,7 +148,7 @@ public sealed class QuickCheckController : IDisposable
                 }
 
                 captureRing.Write(slice);
-                try { dataEvent.Set(); } catch { }
+                SafeGuard.TryHardwareStop(() => dataEvent.Set());
             }
 
             var resampler = new AdaptiveResampler();
@@ -212,8 +213,8 @@ public sealed class QuickCheckController : IDisposable
 
             // CRITICAL INVARIANT: Release microphone IMMEDIATELY before transitioning to Ready!
             recorder.DataAvailable -= OnData;
-            try { recorder.StopRecording(); } catch { }
-            recorder.Dispose();
+            SafeGuard.TryHardwareStop(recorder.StopRecording, _logger, "QuickCheck.StopRecording");
+            SafeGuard.TryDispose(recorder, _logger, "QuickCheck.Recorder");
             recorder = null;
             captureDev.Dispose();
             captureDev = null;
@@ -237,8 +238,8 @@ public sealed class QuickCheckController : IDisposable
             // Early finish if user clicked "Finish Early" after speaking >= 0.5s; otherwise full cancel
             if (recorder is not null)
             {
-                try { recorder.StopRecording(); } catch { }
-                try { recorder.Dispose(); } catch { }
+                SafeGuard.TryHardwareStop(recorder.StopRecording, _logger, "QuickCheck.CancelStop");
+                SafeGuard.TryDispose(recorder, _logger, "QuickCheck.CancelDispose");
                 recorder = null;
             }
             captureDev?.Dispose();
@@ -270,8 +271,8 @@ public sealed class QuickCheckController : IDisposable
         {
             if (recorder is not null)
             {
-                try { recorder.StopRecording(); } catch { }
-                try { recorder.Dispose(); } catch { }
+                SafeGuard.TryHardwareStop(recorder.StopRecording, _logger, "QuickCheck.FinallyStop");
+                SafeGuard.TryDispose(recorder, _logger, "QuickCheck.FinallyDispose");
             }
             captureDev?.Dispose();
             _captureCts?.Dispose();
@@ -283,10 +284,7 @@ public sealed class QuickCheckController : IDisposable
     /// <summary>
     /// Stops active capture early and transitions to Ready (if >= 0.5s recorded) so user can listen immediately.
     /// </summary>
-    public void FinishCaptureEarly()
-    {
-        try { _captureCts?.Cancel(); } catch { }
-    }
+    public void FinishCaptureEarly() => SafeGuard.TryCancel(_captureCts);
 
     /// <summary>
     /// Deterministic headless capture entrypoint for automated V-17 unit/integration verification without opening hardware.
@@ -422,7 +420,7 @@ public sealed class QuickCheckController : IDisposable
     /// </summary>
     public void CancelAndClearRam()
     {
-        try { _captureCts?.Cancel(); } catch { }
+        SafeGuard.TryCancel(_captureCts);
 
         _gate.Wait();
         try
@@ -507,8 +505,8 @@ public sealed class QuickCheckController : IDisposable
         if (_replayPlayer is not null)
         {
             _replayPlayer.PlaybackStopped -= OnReplayStopped;
-            try { _replayPlayer.Stop(); } catch { }
-            try { _replayPlayer.Dispose(); } catch { }
+            SafeGuard.TryHardwareStop(_replayPlayer.Stop, _logger, "QuickCheck.ReplayStop");
+            SafeGuard.TryDispose(_replayPlayer, _logger, "QuickCheck.ReplayDispose");
             _replayPlayer = null;
         }
 

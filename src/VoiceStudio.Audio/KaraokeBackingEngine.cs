@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using NAudio.Wave;
 using VoiceStudio.Core.Audio;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 
 namespace VoiceStudio.Audio;
@@ -240,10 +241,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
             _decodeSignal = null;
         }
 
-        if (cts is not null)
-        {
-            try { cts.Cancel(); } catch { }
-        }
+        SafeGuard.TryCancel(cts);
 
         signal?.Set();
         if (thread is not null && thread.IsAlive)

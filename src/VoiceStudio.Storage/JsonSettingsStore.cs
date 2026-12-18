@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 
 namespace VoiceStudio.Storage;
 
@@ -159,10 +160,7 @@ public sealed class JsonSettingsStore
         }
         finally
         {
-            if (File.Exists(tempPath))
-            {
-                try { File.Delete(tempPath); } catch { /* best-effort temp cleanup */ }
-            }
+            SafeGuard.TryDeleteFile(tempPath);
         }
     }
 

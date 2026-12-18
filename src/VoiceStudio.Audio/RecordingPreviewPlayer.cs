@@ -1,5 +1,6 @@
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 
 namespace VoiceStudio.Audio;
@@ -133,8 +134,8 @@ public sealed class RecordingPreviewPlayer : IDisposable
         if (_player is not null)
         {
             _player.PlaybackStopped -= OnPlayerStopped;
-            try { _player.Stop(); } catch { }
-            try { _player.Dispose(); } catch { }
+            SafeGuard.TryHardwareStop(_player.Stop, _logger, "PreviewPlayer.Stop");
+            SafeGuard.TryDispose(_player, _logger, "PreviewPlayer.Dispose");
             _player = null;
         }
 

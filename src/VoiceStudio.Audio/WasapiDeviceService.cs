@@ -222,7 +222,8 @@ public sealed class WasapiDeviceService : IAudioDeviceService
                 IsAvailable: isAvailable,
                 NativeFormat: format,
                 IsLikelyVirtualCable: RoutingValidator.IsLikelyVirtualCableName(name),
-                IsLikelySpeaker: flow == AudioDeviceFlow.Render && RoutingValidator.IsLikelySpeakerName(name));
+                IsLikelySpeaker: flow == AudioDeviceFlow.Render && RoutingValidator.IsLikelySpeakerName(name),
+                IsLikelyBluetooth: RoutingValidator.IsLikelyBluetoothName(name));
         }
         catch
         {

@@ -1,17 +1,16 @@
 # Hướng dẫn sử dụng nhanh Voice Studio (Quickstart & Xử lý sự cố)
 
-**Phiên bản:** `0.9.0-rc.1` · **Nền tảng:** Windows 11 x64 · **100% Offline & Miễn phí (Zero Telemetry)**
+**Phiên bản:** `0.9.5-rc.2` · **Nền tảng:** Windows 11 x64 · **100% Offline & Miễn phí (Zero Telemetry)**
 
 ---
 
 ## 1. Bắt đầu trong 60 giây (Không cần tài khoản, không cần cài driver)
-1. Giải nén thư mục Voice Studio vào vị trí bất kỳ (hỗ trợ cả đường dẫn tiếng Việt có dấu) và mở `VoiceStudio.App.exe`.
-2. **Quyền riêng tư mặc định:** Khi vừa mở, Microphone, Nghe thử (Monitor) và Ghi âm đều **TẮT (`OFF`)**.
-3. Ở thanh trên cùng, chọn **Mic đầu vào** của bạn.
-4. Đeo tai nghe có dây, bấm **Nghe thử A/B (10s)**:
-   - Ứng dụng đếm ngược 3 giây, thu tối đa 10 giây vào RAM rồi **tự tắt Mic ngay lập tức**.
-   - Bấm **Nghe bản A (Gốc)** và **Nghe bản B (Đã xử lý)** để so sánh chất giọng, chỉnh Preset (`Clean`, `Deep`, `Bright`, `Robot`, `Radio`, `Karaoke`) rồi bấm **Lưu nhanh thành Preset**.
-5. Khi đã ưng ý, bấm **Bắt đầu Live** (và bấm **Ghi âm WAV** nếu muốn lưu tệp âm thanh).
+1. Giải nén thư mục Voice Studio vào vị trí bất kỳ (hỗ trợ cả đường dẫn tiếng Việt có dấu) và mở `VoiceStudio.App.exe` (hoặc chạy `Launch_VoiceStudio.cmd` ở bản Lite để tự kiểm tra `.NET 10 Desktop Runtime`).
+2. **Quyền riêng tư mặc định:** Khi vừa mở, Microphone, Nghe thử (Monitor) và Ghi âm đều **TẮT (`OFF`)**. Thanh **Onboarding 4 bước** hướng dẫn bạn làm quen nhanh và có thể bấm *Đã hiểu / Ẩn* để lưu trạng thái.
+3. Ở thanh trên cùng, chọn **Mic đầu vào** và **Tai nghe Monitor**. Bạn có thể bấm **Thử mức Mic** hoặc mở **Nghe thử A/B (`Ctrl+Shift+C`)**:
+   - **Nghe thử A/B (10s):** Ứng dụng đếm ngược 3 giây, thu tối đa 10 giây vào RAM rồi **tự tắt Mic ngay lập tức**.
+   - Bấm **Nghe bản A (Gốc)** và **Nghe bản B (Đã xử lý)** để so sánh chất giọng, bật **Khử chói âm gió (De-Esser)** nếu mic hơi gắt âm `s/x/ch`, chọn Preset (`Clean`, `Deep`, `Bright`, `Robot`, `Radio`, `Karaoke`) rồi bấm **Lưu nhanh thành Preset**.
+4. Khi đã ưng ý, bấm **Bắt đầu Live** (và bấm **Ghi âm WAV** nếu muốn lưu tệp âm thanh). Phím tắt nhanh: `Alt+1..5` chuyển 5 tab, nhấp vào huy hiệu `CLIP (N) ✕` để xóa bộ đếm quá tải.
 
 ---
 
@@ -21,7 +20,7 @@ Voice Studio không tự cài kernel driver để bảo đảm an toàn hệ th�
 2. Trong Voice Studio -> tab **Bản thu & Kết nối**:
    - Tích bật **Đưa giọng đã xử lý qua đường Virtual Mic**.
    - Bấm **Tự chọn CABLE Input** (hoặc chọn `CABLE Input (VB-Audio Virtual Cable)`).
-3. Mở **Discord / Google Meet** -> Cài đặt Âm thanh -> chọn **Microphone đầu vào** là `CABLE Output (VB-Audio Virtual Cable)`.
+3. Mở **Discord / Google Meet** -> Cài đặt Âm thanh -> chọn **Microphone đầu vào** là `CABLE Output (VB-Audio Virtual Cable)`. Bạn cũng có thể bấm nút **Đo thử đầu thu CABLE Output (3.5s)** ngay trong Voice Studio để kiểm tra xem tín hiệu đã chạy thông qua cáp ảo chưa.
 4. **Quan trọng:** Không đổi Loa/Mic mặc định của Windows sang CABLE để tránh tiếng thông báo hệ thống bị vọng vào cuộc gọi.
 
 ---
@@ -38,7 +37,9 @@ Voice Studio không tự cài kernel driver để bảo đảm an toàn hệ th�
 - **Tiếng hú / Vọng âm (Feedback):** Chỉ bật **Nghe thử (Monitor)** khi đeo tai nghe, không bật Monitor ra loa ngoài.
 - **Máy cấu hình thấp / Chạy cùng game nặng:** Vào tab **Cài đặt** -> đổi **Chế độ Hiệu năng / Buffer** sang `safe` (tăng kích thước khối DSP lên 512 mẫu và giảm tải Reverb giúp CPU rất nhẹ mà vẫn giữ đủ mọi tính năng).
 - **Mất điện / Tắt đột ngột khi đang ghi âm:** Mở lại Voice Studio -> vào tab **Bản thu & Kết nối**, ứng dụng sẽ tự phát hiện tệp `.wav.partial` và cho phép bạn bấm **Khôi phục WAV** chỉ với 1 cú nhấp.
-- **Cảnh báo Windows SmartScreen:** Bản phát hành mã nguồn mở chưa mua chứng thư ký số thương mại (EV Code Signing) có thể hiện thông báo SmartScreen lần đầu; hãy kiểm tra đúng mã băm `SHA-256` trong `SHA256SUMS.txt` trước khi chạy, tuyệt đối không tắt Windows Defender.
+- **Tai nghe Bluetooth (`AirPods` / `Hands-Free`):** Chế độ đàm thoại Bluetooth thường gây trễ `120–250 ms` và giảm băng thông giọng; Voice Studio sẽ hiện cảnh báo màu hổ phách và khuyến nghị dùng tai nghe/mic có dây hoặc USB 2.4 GHz khi hát Karaoke/Live.
+- **Xuất báo cáo chẩn đoán ẩn danh:** Vào tab **Cài đặt** -> bấm **Xuất báo cáo chẩn đoán ẩn danh (.txt)** để lưu thông tin trạng thái kỹ thuật đã băm ẩn mã phần cứng (`SHA-256`) mà không chứa bất kỳ đường dẫn cá nhân hay dữ liệu âm thanh nào.
+- **Cảnh báo Windows SmartScreen:** Bản phát hành mã nguồn mở chưa mua chứng thư ký số thương mại (EV Code Signing) có thể hiện thông báo SmartScreen lần đầu; hãy kiểm tra đúng mã băm `SHA-256` trong `SHA256SUMS.txt` (đi kèm `sbom.spdx.json`) trước khi chạy, tuyệt đối không tắt Windows Defender.
 
 ---
 

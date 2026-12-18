@@ -40,25 +40,25 @@ public sealed class GlobalHotkeyManager : IDisposable
         _hwndSource?.AddHook(WndProc);
     }
 
-    public bool TryApplyBinding(HotkeyBinding? binding, out string statusMessage)
+    public static bool ValidateBindingSafety(
+        HotkeyBinding? binding,
+        out uint modifiers,
+        out uint virtualKey,
+        out string? normalizedLabel,
+        out string statusMessage,
+        bool isEn = false)
     {
-        UnregisterCurrent();
+        modifiers = ModNoRepeat;
+        virtualKey = 0;
+        normalizedLabel = null;
 
         if (binding is null || string.IsNullOrWhiteSpace(binding.Key) ||
             string.Equals(binding.Key, "None", StringComparison.OrdinalIgnoreCase))
         {
-            ActiveBindingLabel = null;
-            statusMessage = "Phím tắt toàn cục: Đang tắt.";
+            statusMessage = isEn ? "Global hotkey: Disabled." : "Phím tắt toàn cục: Đang tắt.";
             return true;
         }
 
-        if (_hwndSource is null || _hwndSource.Handle == IntPtr.Zero)
-        {
-            statusMessage = "Cửa sổ chưa sẵn sàng để đăng ký phím tắt.";
-            return false;
-        }
-
-        var mods = ModNoRepeat;
         var hasCtrl = false;
         var hasAlt = false;
         var hasShift = false;
@@ -68,17 +68,17 @@ public sealed class GlobalHotkeyManager : IDisposable
             if (string.Equals(m, "Ctrl", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(m, "Control", StringComparison.OrdinalIgnoreCase))
             {
-                mods |= ModControl;
+                modifiers |= ModControl;
                 hasCtrl = true;
             }
             else if (string.Equals(m, "Alt", StringComparison.OrdinalIgnoreCase))
             {
-                mods |= ModAlt;
+                modifiers |= ModAlt;
                 hasAlt = true;
             }
             else if (string.Equals(m, "Shift", StringComparison.OrdinalIgnoreCase))
             {
-                mods |= ModShift;
+                modifiers |= ModShift;
                 hasShift = true;
             }
         }
@@ -88,37 +88,74 @@ public sealed class GlobalHotkeyManager : IDisposable
         // Block dangerous / standard OS shortcuts (docs/02_UX.md)
         if (hasCtrl && !hasAlt && !hasShift && ForbiddenCtrlKeys.Contains(keyUpper))
         {
-            statusMessage = $"Không cho phép ghi đè phím tắt hệ thống thông dụng Ctrl+{keyUpper}.";
+            statusMessage = isEn
+                ? $"Overriding standard system shortcut Ctrl+{keyUpper} is blocked."
+                : $"Không cho phép ghi đè phím tắt hệ thống thông dụng Ctrl+{keyUpper}.";
             return false;
         }
 
         if (hasAlt && !hasCtrl && !hasShift && keyUpper == "F4")
         {
-            statusMessage = "Không thể chiếm phím tắt Alt+F4 của Windows.";
+            statusMessage = isEn
+                ? "Cannot override Windows Alt+F4 shortcut."
+                : "Không thể chiếm phím tắt Alt+F4 của Windows.";
             return false;
         }
 
-        var vk = MapKeyToVirtualKey(keyUpper);
-        if (vk == 0)
+        virtualKey = MapKeyToVirtualKey(keyUpper);
+        if (virtualKey == 0)
         {
-            statusMessage = $"Phím '{keyUpper}' không hợp lệ.";
+            statusMessage = isEn
+                ? $"Unsupported hotkey key '{keyUpper}'."
+                : $"Phím '{keyUpper}' không hợp lệ.";
             return false;
         }
 
-        if (!RegisterHotKey(_hwndSource.Handle, HotkeyId, mods, vk))
-        {
-            statusMessage = $"Xung đột phím tắt: Tổ hợp phím này đang được ứng dụng khác chiếm giữ.";
-            return false;
-        }
-
-        _isRegistered = true;
         var parts = new List<string>();
         if (hasCtrl) parts.Add("Ctrl");
         if (hasAlt) parts.Add("Alt");
         if (hasShift) parts.Add("Shift");
         parts.Add(keyUpper);
-        ActiveBindingLabel = string.Join("+", parts);
-        statusMessage = $"Đã bật phím tắt toàn cục: {ActiveBindingLabel}";
+        normalizedLabel = string.Join("+", parts);
+        statusMessage = isEn
+            ? $"Global hotkey active: {normalizedLabel}"
+            : $"Đã bật phím tắt toàn cục: {normalizedLabel}";
+        return true;
+    }
+
+    public bool TryApplyBinding(HotkeyBinding? binding, out string statusMessage, bool isEn = false)
+    {
+        UnregisterCurrent();
+
+        if (!ValidateBindingSafety(binding, out var mods, out var vk, out var label, out statusMessage, isEn))
+        {
+            return false;
+        }
+
+        if (label is null)
+        {
+            ActiveBindingLabel = null;
+            return true;
+        }
+
+        if (_hwndSource is null || _hwndSource.Handle == IntPtr.Zero)
+        {
+            statusMessage = isEn
+                ? "Window handle is not ready for hotkey registration."
+                : "Cửa sổ chưa sẵn sàng để đăng ký phím tắt.";
+            return false;
+        }
+
+        if (!RegisterHotKey(_hwndSource.Handle, HotkeyId, mods, vk))
+        {
+            statusMessage = isEn
+                ? $"Hotkey conflict: '{label}' is already in use by another application."
+                : "Xung đột phím tắt: Tổ hợp phím này đang được ứng dụng khác chiếm giữ.";
+            return false;
+        }
+
+        _isRegistered = true;
+        ActiveBindingLabel = label;
         return true;
     }
 

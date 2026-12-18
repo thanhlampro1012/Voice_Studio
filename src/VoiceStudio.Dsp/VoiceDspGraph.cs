@@ -29,6 +29,8 @@ public sealed class VoiceDspGraph : IDspGraph
     private readonly YinPitchCorrector _pitchCorrector = new();
     private readonly WsolaPitchProcessor _pitchShifter = new();
     private readonly VocalCompressor _compressor = new();
+    private readonly VocalDeEsser _deEsser = new();
+    private SmoothPeakLimiter _peakLimiter;
     private BoundedEchoEffect? _echo;
     private StudioShortReverb? _reverb;
 
@@ -138,6 +140,8 @@ public sealed class VoiceDspGraph : IDspGraph
         _eqHigh.SetHighShelf(SampleRate, 4200.0, settings.EqHighDb);
 
         _compressor.Configure(SampleRate, settings.CompressorThresholdDb, settings.CompressorRatio);
+        _deEsser.Configure(SampleRate, settings.DeEsserEnabled);
+        _peakLimiter.Configure(SampleRate);
 
         if (settings.EchoWet > 1e-4 || _echo is not null)
         {
@@ -218,6 +222,7 @@ public sealed class VoiceDspGraph : IDspGraph
             s = _eqLow.Process(s);
             s = _eqMid.Process(s);
             s = _eqHigh.Process(s);
+            s = _deEsser.Process(s);
             s = _compressor.Process(s);
 
             wet[i] = float.IsFinite(s) ? s : 0f;
@@ -246,8 +251,8 @@ public sealed class VoiceDspGraph : IDspGraph
                 continue;
             }
 
-            // Never bypass safety limiter (-1 dBFS ceiling enforced on both Dry and Wet!)
-            output[i] = Math.Clamp(blended, -LimiterCeilingLinear, LimiterCeilingLinear);
+            // Never bypass smooth safety limiter (-1 dBFS ceiling enforced on both Dry and Wet!)
+            output[i] = _peakLimiter.Process(blended);
         }
 
         _dryWritePos = (_dryWritePos + count) & DryDelayMask;
@@ -267,6 +272,8 @@ public sealed class VoiceDspGraph : IDspGraph
         _pitchCorrector.Reset();
         _pitchShifter.Reset();
         _compressor.Reset();
+        _deEsser.Reset();
+        _peakLimiter.Reset();
         _echo?.Reset();
         _reverb?.Reset();
         _robotPhase = 0.0;

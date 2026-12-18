@@ -45,10 +45,12 @@ public interface IAudioSession : IDisposable
 
     Task<bool> StartAsync(AppSettings settings, CancellationToken cancellationToken);
     Task StopAsync(CancellationToken cancellationToken);
+    Task<bool> RebindRoutesIfLiveAsync(AppSettings settings, CancellationToken cancellationToken);
     void UpdateSettings(AppSettings settings);
     void SetMasterMute(bool muted);
     void SetMicMute(bool muted);
     void SetBypass(bool bypass);
+    void ResetClipCounter();
 }
 
 public interface IDspGraph : IDisposable

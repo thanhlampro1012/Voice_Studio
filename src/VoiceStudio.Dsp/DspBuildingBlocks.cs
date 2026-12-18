@@ -567,3 +567,117 @@ public sealed class StudioShortReverb
         }
     }
 }
+
+/// <summary>
+/// Zero-allocation sidechain-driven Dynamic High-Shelf Vocal De-Esser (~4.8 kHz+ sibilance tamer for harsh microphones).
+/// Uses dedicated 2nd-order HPF (4.8 kHz) / LPF (2.2 kHz) sidechain detectors and a phase-coherent 1st-order 3.2 kHz
+/// dynamic high-shelf (|H(jw)| &lt;= 1 across 0..Nyquist, bit-transparent when g == 1) to attenuate harsh "s/sh/ch" up to ~6.5 dB.
+/// </summary>
+public sealed class VocalDeEsser
+{
+    private bool _enabled = true;
+    private BiquadFilter _sibDetectorHp;
+    private BiquadFilter _bodyDetectorLp;
+    private float _shelfLpState;
+    private float _shelfLpAlpha;
+    private float _sibEnv;
+    private float _bodyEnv;
+    private float _smoothedGain = 1.0f;
+    private float _attackCoeff;
+    private float _releaseCoeff;
+
+    public void Configure(int sampleRate, bool enabled)
+    {
+        _enabled = enabled;
+        _sibDetectorHp.SetHighPass(sampleRate, 4800.0, 0.7071);
+        _bodyDetectorLp.SetLowPass(sampleRate, 2200.0, 0.7071);
+        _shelfLpAlpha = 1.0f - MathF.Exp(-2.0f * MathF.PI * 3200.0f / Math.Max(8000, sampleRate));
+        _attackCoeff = 1.0f - MathF.Exp(-1.0f / Math.Max(1f, sampleRate * 0.0015f)); // 1.5 ms fast sibilant catch
+        _releaseCoeff = 1.0f - MathF.Exp(-1.0f / Math.Max(1f, sampleRate * 0.035f)); // 35 ms smooth release
+    }
+
+    public void Reset()
+    {
+        _sibDetectorHp.ResetState();
+        _bodyDetectorLp.ResetState();
+        _shelfLpState = 0f;
+        _sibEnv = 0f;
+        _bodyEnv = 0f;
+        _smoothedGain = 1.0f;
+    }
+
+    public float Process(float x)
+    {
+        if (!_enabled)
+        {
+            return x;
+        }
+
+        // Dedicated sidechain detectors avoid IIR subtraction phase-cancellation overshoot
+        var sibSide = MathF.Abs(_sibDetectorHp.Process(x));
+        var bodySide = MathF.Abs(_bodyDetectorLp.Process(x));
+
+        _sibEnv += (sibSide - _sibEnv) * (sibSide > _sibEnv ? _attackCoeff : _releaseCoeff);
+        _bodyEnv += (bodySide - _bodyEnv) * _releaseCoeff;
+
+        // Engage only when >4.8 kHz sibilant energy exceeds -22 dBFS (0.08f) and outweighs <2.2 kHz vowel body
+        const float threshold = 0.08f;
+        var targetGain = 1.0f;
+        var referenceFloor = MathF.Max(threshold, (_bodyEnv * 0.85f) + 1e-5f);
+        if (_sibEnv > referenceFloor)
+        {
+            var excessRatio = _sibEnv / referenceFloor;
+            targetGain = Math.Clamp(1.0f / MathF.Pow(excessRatio, 0.75f), 0.30f, 1.0f);
+        }
+
+        var gainCoeff = targetGain < _smoothedGain ? _attackCoeff : _releaseCoeff;
+        _smoothedGain += (targetGain - _smoothedGain) * gainCoeff;
+
+        // Phase-coherent 1st-order dynamic high-shelf: H(jw) = (1 + j*(w/wc)*g) / (1 + j*(w/wc))
+        _shelfLpState += (x - _shelfLpState) * _shelfLpAlpha;
+        var high = x - _shelfLpState;
+        return _shelfLpState + (high * _smoothedGain);
+    }
+}
+
+/// <summary>
+/// Zero-allocation fast-attack envelope gain-riding peak limiter (-1.0 dBFS ceiling) preventing harsh hard-clip crackle.
+/// </summary>
+public struct SmoothPeakLimiter
+{
+    public const float BrickwallCeiling = 0.891250938f; // -1.00 dBFS
+    private const float KneeThreshold = 0.84139514f;    // -1.50 dBFS soft-engagement threshold
+
+    private float _envPeak;
+    private float _releaseCoeff;
+
+    public void Configure(int sampleRate)
+    {
+        _releaseCoeff = MathF.Exp(-1.0f / Math.Max(1f, sampleRate * 0.050f)); // 50 ms transparent release
+    }
+
+    public void Reset() => _envPeak = 0f;
+
+    public float Process(float x)
+    {
+        if (!float.IsFinite(x))
+        {
+            return 0f;
+        }
+
+        var abs = MathF.Abs(x);
+        // Instantaneous peak catch + smooth exponential release prevents distortion crackle on shouts
+        _envPeak = abs > _envPeak ? abs : (_envPeak * _releaseCoeff + abs * (1.0f - _releaseCoeff));
+
+        if (_envPeak > KneeThreshold)
+        {
+            var gain = KneeThreshold / Math.Max(KneeThreshold, _envPeak);
+            // Blend gently toward BrickwallCeiling
+            var targetMax = KneeThreshold + ((BrickwallCeiling - KneeThreshold) * MathF.Tanh((_envPeak - KneeThreshold) * 6.0f));
+            gain = targetMax / _envPeak;
+            x *= gain;
+        }
+
+        return Math.Clamp(x, -BrickwallCeiling, BrickwallCeiling);
+    }
+}

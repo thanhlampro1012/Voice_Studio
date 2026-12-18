@@ -108,20 +108,35 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "voicestudio.app": {
+        "type": "Project",
+        "dependencies": {
+          "VoiceStudio.Audio": "[0.9.5-rc.2, )",
+          "VoiceStudio.Core": "[0.9.5-rc.2, )",
+          "VoiceStudio.Dsp": "[0.9.5-rc.2, )",
+          "VoiceStudio.Storage": "[0.9.5-rc.2, )"
+        }
+      },
       "voicestudio.audio": {
         "type": "Project",
         "dependencies": {
           "NAudio.Wasapi": "[3.3.0, )",
-          "VoiceStudio.Core": "[0.1.0-m0, )"
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
         }
       },
       "voicestudio.core": {
         "type": "Project"
       },
+      "voicestudio.dsp": {
+        "type": "Project",
+        "dependencies": {
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
+        }
+      },
       "voicestudio.storage": {
         "type": "Project",
         "dependencies": {
-          "VoiceStudio.Core": "[0.1.0-m0, )"
+          "VoiceStudio.Core": "[0.9.5-rc.2, )"
         }
       }
     },

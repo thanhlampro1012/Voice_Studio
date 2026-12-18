@@ -14,5 +14,6 @@
     <ProjectReference Include="..\..\src\VoiceStudio.Core\VoiceStudio.Core.csproj" />
     <ProjectReference Include="..\..\src\VoiceStudio.Audio\VoiceStudio.Audio.csproj" />
     <ProjectReference Include="..\..\src\VoiceStudio.Storage\VoiceStudio.Storage.csproj" />
+    <ProjectReference Include="..\..\src\VoiceStudio.App\VoiceStudio.App.csproj" />
   </ItemGroup>
 </Project>

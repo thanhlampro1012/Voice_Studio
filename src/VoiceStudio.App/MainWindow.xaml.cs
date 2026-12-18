@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -27,7 +28,18 @@ public partial class MainWindow : Window
         _smokeExit = smokeExit;
         DataContext = _vm;
 
-        // 16.6 FPS UI meter refresh (60 ms) per docs/02_UX.md & docs/05_PERFORMANCE.md (15–20 Hz budget)
+        // Fit cleanly inside small / high-DPI screens (e.g. 1366x768 @ 125%/150% DPI, SYS-04)
+        var workArea = SystemParameters.WorkArea;
+        if (Width > workArea.Width - 16)
+        {
+            Width = Math.Max(MinWidth, workArea.Width - 16);
+        }
+        if (Height > workArea.Height - 16)
+        {
+            Height = Math.Max(MinHeight, workArea.Height - 16);
+        }
+
+        // 16.6 FPS UI meter refresh (60 ms) per docs/02_UX.md & docs/05_PERFORMANCE.md
         _meterTimer = new DispatcherTimer(DispatcherPriority.Render)
         {
             Interval = TimeSpan.FromMilliseconds(60)
@@ -63,12 +75,10 @@ public partial class MainWindow : Window
         if (_vm.IsRecording)
         {
             RestoreFromTray();
-            var res = MessageBox.Show(
-                this,
-                "Đang ghi âm WAV. Bạn có muốn hoàn tất lưu bản thu và thoát ứng dụng không?",
-                "Voice Studio — Đang ghi âm",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
+            var prompt = _vm.Strings.IsEnglish
+                ? "WAV recording is in progress. Finalize and save the recording before exiting?"
+                : "Đang ghi âm WAV. Bạn có muốn hoàn tất lưu bản thu và thoát ứng dụng không?";
+            var res = MessageBox.Show(this, prompt, "Voice Studio", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             if (res != MessageBoxResult.Yes)
             {
@@ -101,7 +111,7 @@ public partial class MainWindow : Window
 
     private void ApplyHotkeyBinding(HotkeyBinding? binding)
     {
-        _hotkeyManager.TryApplyBinding(binding, out var msg);
+        _hotkeyManager.TryApplyBinding(binding, out var msg, _vm.Strings.IsEnglish);
         _vm.HotkeyStatusText = msg;
     }
 
@@ -119,7 +129,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Reclaim transient startup XAML/BAML parser allocations once initial window renders
         GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
         UpdateMeterTimerRunningState();
     }
@@ -156,12 +165,10 @@ public partial class MainWindow : Window
 
         if (!_smokeExit && _vm.IsRecording)
         {
-            var res = MessageBox.Show(
-                this,
-                "Đang ghi âm WAV. Bạn có muốn hoàn tất lưu bản thu trước khi thoát không?",
-                "Voice Studio",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question);
+            var prompt = _vm.Strings.IsEnglish
+                ? "Recording is active. Finalize and save your WAV recording before closing?"
+                : "Đang ghi âm WAV. Bạn có muốn hoàn tất lưu bản thu trước khi thoát không?";
+            var res = MessageBox.Show(this, prompt, "Voice Studio", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
 
             if (res == MessageBoxResult.Cancel)
             {
@@ -187,7 +194,6 @@ public partial class MainWindow : Window
 
     private void OnExplicitExitClicked(object sender, RoutedEventArgs e) => RequestExplicitExit();
 
-    // Stop live capture & finalize partial recording on Windows Lock / Sleep (docs/08_CONTRACTS.md, V-09, SYS-05)
     private void OnSystemSessionSwitch(object sender, SessionSwitchEventArgs e)
     {
         if (e.Reason == SessionSwitchReason.SessionLock)
@@ -197,7 +203,9 @@ public partial class MainWindow : Window
                 if (_vm.IsLive || _vm.IsRecording)
                 {
                     _ = _vm.ToggleLiveAsync();
-                    _vm.StatusBannerMessage = "Đã tự động dừng Live & hoàn tất bản thu khi khóa máy Windows (an toàn quyền riêng tư).";
+                    _vm.StatusBannerMessage = _vm.Strings.IsEnglish
+                        ? "Auto-stopped Live & finalized recording on Windows Lock for privacy."
+                        : "Đã tự động dừng Live & hoàn tất bản thu khi khóa máy Windows.";
                 }
             });
         }
@@ -212,7 +220,9 @@ public partial class MainWindow : Window
                 if (_vm.IsLive || _vm.IsRecording)
                 {
                     _ = _vm.ToggleLiveAsync();
-                    _vm.StatusBannerMessage = "Đã tự động dừng Live trước khi máy chuyển sang chế độ Ngủ (Sleep).";
+                    _vm.StatusBannerMessage = _vm.Strings.IsEnglish
+                        ? "Auto-stopped Live audio before system Sleep."
+                        : "Đã tự động dừng Live trước khi máy chuyển sang chế độ Ngủ (Sleep).";
                 }
             });
         }
@@ -221,38 +231,41 @@ public partial class MainWindow : Window
     // Preset Dialog Handlers
     private void OnSaveNewPresetClicked(object sender, RoutedEventArgs e)
     {
-        var dlg = new TextPromptDialog("Lưu Preset mới", "Nhập tên Preset (hỗ trợ tiếng Việt có dấu, tối đa 64 ký tự):", "Giọng của tôi")
-        {
-            Owner = this
-        };
+        var title = _vm.Strings.IsEnglish ? "Save New Preset" : "Lưu Preset mới";
+        var prompt = _vm.Strings.IsEnglish ? "Preset name (max 64 characters):" : "Nhập tên Preset (tối đa 64 ký tự):";
+        var defVal = _vm.Strings.IsEnglish ? "My Studio Voice" : "Giọng của tôi";
+        var dlg = new TextPromptDialog(title, prompt, defVal) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
             try { _vm.SaveNewUserPreset(dlg.ResultText); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lỗi lưu Preset", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
     private void OnDuplicatePresetClicked(object sender, RoutedEventArgs e)
     {
         try { _vm.DuplicateCurrentPreset(); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lỗi nhân bản", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Voice Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private void OnRenamePresetClicked(object sender, RoutedEventArgs e)
     {
         if (_vm.SelectedPreset is not { IsFactory: false } cur) return;
-        var dlg = new TextPromptDialog("Đổi tên Preset", "Tên mới cho Preset:", cur.Name) { Owner = this };
+        var title = _vm.Strings.IsEnglish ? "Rename Preset" : "Đổi tên Preset";
+        var prompt = _vm.Strings.IsEnglish ? "New preset name:" : "Tên mới cho Preset:";
+        var dlg = new TextPromptDialog(title, prompt, cur.Name) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
             try { _vm.RenameSelectedUserPreset(dlg.ResultText); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lỗi đổi tên", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
     private void OnDeletePresetClicked(object sender, RoutedEventArgs e)
     {
         if (_vm.SelectedPreset is not { IsFactory: false } cur) return;
-        if (MessageBox.Show(this, $"Bạn có chắc muốn xóa Preset '{cur.Name}' không?", "Xác nhận xóa Preset", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        var msg = _vm.Strings.IsEnglish ? $"Delete user preset '{cur.Name}'?" : $"Bạn có chắc muốn xóa Preset '{cur.Name}' không?";
+        if (MessageBox.Show(this, msg, "Voice Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _vm.DeleteSelectedUserPreset();
         }
@@ -260,11 +273,11 @@ public partial class MainWindow : Window
 
     private void OnImportPresetClicked(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Title = "Nhập tệp Preset JSON", Filter = "JSON Preset (*.json)|*.json" };
+        var dlg = new OpenFileDialog { Title = "Import Preset JSON", Filter = "JSON Preset (*.json)|*.json" };
         if (dlg.ShowDialog(this) == true)
         {
             try { _vm.ImportPresetFile(dlg.FileName); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Preset không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Voice Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
@@ -272,14 +285,14 @@ public partial class MainWindow : Window
     {
         var dlg = new SaveFileDialog
         {
-            Title = "Xuất Preset ra JSON",
+            Title = "Export Preset JSON",
             Filter = "JSON Preset (*.json)|*.json",
             FileName = "voicestudio_preset.json"
         };
         if (dlg.ShowDialog(this) == true)
         {
             try { _vm.ExportCurrentPresetFile(dlg.FileName); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lỗi xuất Preset", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Voice Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
@@ -288,8 +301,8 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Chọn tệp nhạc nền Karaoke",
-            Filter = "Tệp âm thanh (*.wav;*.mp3)|*.wav;*.mp3|Tất cả tệp (*.*)|*.*"
+            Title = "Open Karaoke Backing Track",
+            Filter = "Audio Files (*.wav;*.mp3)|*.wav;*.mp3|All Files (*.*)|*.*"
         };
         if (dlg.ShowDialog(this) == true)
         {
@@ -301,8 +314,8 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Chọn tệp lời bài hát LRC",
-            Filter = "Tệp lời LRC (*.lrc)|*.lrc|Tất cả tệp (*.*)|*.*"
+            Title = "Open LRC Lyrics File",
+            Filter = "LRC Lyrics (*.lrc)|*.lrc|All Files (*.*)|*.*"
         };
         if (dlg.ShowDialog(this) == true)
         {
@@ -345,7 +358,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFolderDialog
         {
-            Title = "Chọn thư mục lưu bản thu WAV",
+            Title = "Choose WAV Recording Folder",
             InitialDirectory = Directory.Exists(_vm.EffectiveRecordingDirectory)
                 ? _vm.EffectiveRecordingDirectory
                 : Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)
@@ -363,8 +376,9 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(_vm.EffectiveRecordingDirectory);
             Process.Start(new ProcessStartInfo(_vm.EffectiveRecordingDirectory) { UseShellExecute = true });
         }
-        catch
+        catch (Exception ex)
         {
+            _vm.StatusBannerMessage = ex.Message;
         }
     }
 
@@ -380,7 +394,10 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: RecordingEntry entry })
         {
-            if (MessageBox.Show(this, $"Xóa vĩnh viễn tệp '{entry.FileName}' khỏi ổ đĩa?", "Xác nhận xóa bản thu", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            var msg = _vm.Strings.IsEnglish
+                ? $"Permanently delete '{entry.FileName}' from disk?"
+                : $"Xóa vĩnh viễn tệp '{entry.FileName}' khỏi ổ đĩa?";
+            if (MessageBox.Show(this, msg, "Voice Studio", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
             {
                 _vm.DeleteRecordingEntry(entry);
             }
@@ -399,26 +416,27 @@ public partial class MainWindow : Window
     {
         if (sender is Button { Tag: PartialRecordingCandidate cand })
         {
-            if (MessageBox.Show(this, $"Xóa tệp ghi dở '{cand.FileName}'?", "Xác nhận xóa", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+            var msg = _vm.Strings.IsEnglish ? $"Discard unfinished file '{cand.FileName}'?" : $"Xóa tệp ghi dở '{cand.FileName}'?";
+            if (MessageBox.Show(this, msg, "Voice Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
             {
                 _vm.DiscardPartialFile(cand);
             }
         }
     }
 
-    // Settings Backup / Restore / Factory Reset
+    // Settings Backup / Restore / Redacted Diagnostics / Factory Reset
     private void OnExportSettingsClicked(object sender, RoutedEventArgs e)
     {
         var dlg = new SaveFileDialog
         {
-            Title = "Sao lưu cài đặt Voice Studio",
+            Title = "Backup Voice Studio Settings",
             Filter = "JSON Settings (*.json)|*.json",
             FileName = "voicestudio_settings_backup.json"
         };
         if (dlg.ShowDialog(this) == true)
         {
             try { _vm.ExportSettingsToFile(dlg.FileName); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Lỗi sao lưu", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "Voice Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
     }
 
@@ -426,7 +444,7 @@ public partial class MainWindow : Window
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Khôi phục cài đặt Voice Studio",
+            Title = "Restore Voice Studio Settings",
             Filter = "JSON Settings (*.json)|*.json"
         };
         if (dlg.ShowDialog(this) == true)
@@ -435,9 +453,36 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnExportDiagnosticsClicked(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Export Redacted Diagnostics Report",
+            Filter = "Text Report (*.txt)|*.txt",
+            FileName = $"voicestudio_diagnostics_{DateTime.Now:yyyyMMdd_HHmm}.txt"
+        };
+        if (dlg.ShowDialog(this) == true)
+        {
+            try
+            {
+                File.WriteAllText(dlg.FileName, _vm.BuildRedactedDiagnosticsText(), new UTF8Encoding(false));
+                _vm.StatusBannerMessage = _vm.Strings.IsEnglish
+                    ? $"Exported redacted diagnostics to: {Path.GetFileName(dlg.FileName)}"
+                    : $"Đã xuất báo cáo chẩn đoán ẩn danh ra: {Path.GetFileName(dlg.FileName)}";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Voice Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+    }
+
     private void OnFactoryResetClicked(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Đặt lại toàn bộ cài đặt về mặc định an toàn? (Các Preset và bản thu WAV của bạn vẫn được giữ nguyên).", "Xác nhận đặt lại", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+        var msg = _vm.Strings.IsEnglish
+            ? "Reset all settings to safe defaults? (Your custom presets and saved WAV recordings will be kept)."
+            : "Đặt lại toàn bộ cài đặt về mặc định an toàn? (Các Preset và bản thu WAV của bạn vẫn được giữ nguyên).";
+        if (MessageBox.Show(this, msg, "Voice Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             _vm.FactoryResetSettings();
         }

@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
-    $version = '0.9.0-rc.1'
+    $version = '0.9.5-rc.2'
     $appProject = 'src/VoiceStudio.App/VoiceStudio.App.csproj'
     $liteOut = Join-Path $repoRoot 'artifacts/publish/lite'
     $standaloneOut = Join-Path $repoRoot 'artifacts/publish/standalone'
@@ -39,9 +39,91 @@ try {
 
     $requiredSoundAssets = @('chime.wav', 'clap.wav', 'beep.wav', 'PROVENANCE.md')
 
+    # Copy friendly .NET 10 Desktop Runtime checker launcher into Lite folder (SYS-01 / docs/07_RELEASE.md)
+    Copy-Item -Path (Join-Path $repoRoot 'scripts/Launch_VoiceStudio.cmd') -Destination (Join-Path $liteOut 'Launch_VoiceStudio.cmd') -Force
+
+    # Generate deterministic SPDX 2.3 JSON Software Bill of Materials (SBOM)
+    $sbomPath = Join-Path $releaseDir 'sbom.spdx.json'
+    $dotnetVer = (dotnet --list-runtimes | Select-String 'Microsoft\.WindowsDesktop\.App 10\.' | Select-Object -First 1)
+    $runtimeVersion = if ($dotnetVer -and $dotnetVer.ToString() -match '10\.\d+\.\d+') { $Matches[0] } else { '10.0.0' }
+    $sbomObject = [ordered]@{
+        spdxVersion       = 'SPDX-2.3'
+        dataLicense       = 'CC0-1.0'
+        SPDXID            = 'SPDXRef-DOCUMENT'
+        name              = "VoiceStudio-$version-win-x64"
+        documentNamespace = "https://voicestudio.local/spdx/$version"
+        creationInfo      = [ordered]@{
+            created  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            creators = @('Tool: VoiceStudio-package.ps1')
+        }
+        packages          = @(
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-VoiceStudio'
+                name             = 'VoiceStudio'
+                versionInfo      = $version
+                downloadLocation = 'NOASSERTION'
+                filesAnalyzed    = $false
+                licenseConcluded = 'NOASSERTION'
+                licenseDeclared  = 'NOASSERTION'
+                supplier         = 'Organization: Voice Studio'
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-NAudio-Wasapi'
+                name             = 'NAudio.Wasapi'
+                versionInfo      = '3.3.0'
+                downloadLocation = 'https://www.nuget.org/packages/NAudio.Wasapi/3.3.0'
+                filesAnalyzed    = $false
+                licenseConcluded = 'MIT'
+                licenseDeclared  = 'MIT'
+                externalRefs     = @([ordered]@{ referenceCategory = 'PACKAGE-MANAGER'; referenceType = 'purl'; referenceLocator = 'pkg:nuget/NAudio.Wasapi@3.3.0' })
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-NAudio-Core'
+                name             = 'NAudio.Core'
+                versionInfo      = '3.3.0'
+                downloadLocation = 'https://www.nuget.org/packages/NAudio.Core/3.3.0'
+                filesAnalyzed    = $false
+                licenseConcluded = 'MIT'
+                licenseDeclared  = 'MIT'
+                externalRefs     = @([ordered]@{ referenceCategory = 'PACKAGE-MANAGER'; referenceType = 'purl'; referenceLocator = 'pkg:nuget/NAudio.Core@3.3.0' })
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-System-Numerics-Tensors'
+                name             = 'System.Numerics.Tensors'
+                versionInfo      = '9.0.0'
+                downloadLocation = 'https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0'
+                filesAnalyzed    = $false
+                licenseConcluded = 'MIT'
+                licenseDeclared  = 'MIT'
+                externalRefs     = @([ordered]@{ referenceCategory = 'PACKAGE-MANAGER'; referenceType = 'purl'; referenceLocator = 'pkg:nuget/System.Numerics.Tensors@9.0.0' })
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-DotNet-WindowsDesktop-Runtime'
+                name             = 'Microsoft.WindowsDesktop.App.Runtime.win-x64'
+                versionInfo      = $runtimeVersion
+                downloadLocation = 'https://dotnet.microsoft.com/download/dotnet/10.0'
+                filesAnalyzed    = $false
+                licenseConcluded = 'MIT'
+                licenseDeclared  = 'MIT'
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-SoundboardAssets'
+                name             = 'VoiceStudio.Soundboard.FirstPartyAssets'
+                versionInfo      = $version
+                downloadLocation = 'NOASSERTION'
+                filesAnalyzed    = $false
+                licenseConcluded = 'CC0-1.0'
+                licenseDeclared  = 'CC0-1.0'
+                comment          = 'Synthesized deterministically by SoundboardSynthesizer.cs (chime.wav, clap.wav, beep.wav)'
+            }
+        )
+    }
+    ($sbomObject | ConvertTo-Json -Depth 6) | Out-File -FilePath $sbomPath -Encoding utf8
+
     foreach ($dir in @($liteOut, $standaloneOut)) {
         Copy-Item -Path (Join-Path $repoRoot 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $dir 'THIRD_PARTY_NOTICES.md') -Force
         Copy-Item -Path (Join-Path $repoRoot 'docs/QUICKSTART_VI.md') -Destination (Join-Path $dir 'QUICKSTART_VI.md') -Force
+        Copy-Item -Path $sbomPath -Destination (Join-Path $dir 'sbom.spdx.json') -Force
 
         $pdbs = Get-ChildItem -Path $dir -Recurse -Filter '*.pdb'
         if ($pdbs.Count -gt 0) {
@@ -64,9 +146,9 @@ try {
     Compress-Archive -Path "$standaloneOut\*" -DestinationPath $standaloneZip -CompressionLevel Optimal -Force
 
     $checksumsPath = Join-Path $releaseDir 'SHA256SUMS.txt'
-    $hashes = foreach ($zip in @($liteZip, $standaloneZip)) {
-        $h = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$h  $(Split-Path -Leaf $zip)"
+    $hashes = foreach ($artifactFile in @($liteZip, $standaloneZip, $sbomPath)) {
+        $h = (Get-FileHash -Path $artifactFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$h  $(Split-Path -Leaf $artifactFile)"
     }
     $hashes | Out-File -FilePath $checksumsPath -Encoding utf8
 

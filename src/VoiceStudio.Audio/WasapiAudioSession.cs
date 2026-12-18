@@ -2,6 +2,7 @@ using NAudio.CoreAudioApi;
 using NAudio.Wave;
 using VoiceStudio.Core.Audio;
 using VoiceStudio.Core.Contracts;
+using VoiceStudio.Core.Diagnostics;
 using VoiceStudio.Core.Interfaces;
 using VoiceStudio.Core.Routing;
 using VoiceStudio.Core.Session;
@@ -377,6 +378,61 @@ public sealed class WasapiAudioSession : IAudioSession
         _bypass = bypass;
         _dspGraph.Bypass = bypass;
         RaiseStateChanged();
+    }
+
+    public void ResetClipCounter()
+    {
+        Interlocked.Exchange(ref _clipCount, 0);
+        var cur = _currentMeter;
+        _currentMeter = cur with { ClipCount = 0 };
+    }
+
+    /// <summary>
+    /// Validates and hot-rebinds WASAPI capture/render endpoints if hardware route topology changes while Live (V-08).
+    /// Immediately stops & enters Error state if the new route introduces a feedback loop or missing device.
+    /// </summary>
+    public async Task<bool> RebindRoutesIfLiveAsync(AppSettings updatedSettings, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(updatedSettings);
+
+        if (State != EngineState.Live)
+        {
+            UpdateSettings(updatedSettings);
+            return true;
+        }
+
+        var prev = _activeSettings;
+        var topologyChanged =
+            !string.Equals(prev.InputEndpointId, updatedSettings.InputEndpointId, StringComparison.Ordinal) ||
+            prev.MonitorEnabled != updatedSettings.MonitorEnabled ||
+            !string.Equals(prev.MonitorEndpointId, updatedSettings.MonitorEndpointId, StringComparison.Ordinal) ||
+            prev.VirtualRouteEnabled != updatedSettings.VirtualRouteEnabled ||
+            !string.Equals(prev.VirtualRenderEndpointId, updatedSettings.VirtualRenderEndpointId, StringComparison.Ordinal) ||
+            !string.Equals(prev.Quality, updatedSettings.Quality, StringComparison.OrdinalIgnoreCase);
+
+        if (!topologyChanged)
+        {
+            UpdateSettings(updatedSettings);
+            return true;
+        }
+
+        // Validate new route BEFORE rebinding: if user created a loop while Live (V-08), stop safely and surface error!
+        var validation = SettingsValidator.ValidateAndNormalize(updatedSettings);
+        var captures = _deviceService.EnumerateDevices(AudioDeviceFlow.Capture);
+        var renders = _deviceService.EnumerateDevices(AudioDeviceFlow.Render);
+        var routeCheck = RoutingValidator.ValidateLiveRoutes(validation.Settings, captures, renders);
+
+        if (!validation.IsValid || !routeCheck.IsValid)
+        {
+            var errCode = !validation.IsValid ? validation.ErrorCode : routeCheck.ErrorCode;
+            var errMsg = !validation.IsValid ? validation.Message : routeCheck.Message;
+            await HandleRuntimeDeviceFaultAsync(errCode, errMsg).ConfigureAwait(false);
+            return false;
+        }
+
+        // Valid topology change while Live: stop current WASAPI handles cleanly and immediately reopen with new settings
+        await StopAsync(cancellationToken).ConfigureAwait(false);
+        return await StartAsync(validation.Settings, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -804,14 +860,11 @@ public sealed class WasapiAudioSession : IAudioSession
         {
             _recorderHw.DataAvailable -= OnCaptureDataAvailable;
             _recorderHw.RecordingStopped -= OnCaptureRecordingStopped;
-            try { _recorderHw.StopRecording(); } catch { /* ignore on unplugged device */ }
+            SafeGuard.TryHardwareStop(_recorderHw.StopRecording, _logger, "WasapiRecorder.Stop");
         }
 
         // 3. Cancel & join DSP worker thread
-        if (_workerCts is not null)
-        {
-            try { await _workerCts.CancelAsync().ConfigureAwait(false); } catch { }
-        }
+        await SafeGuard.TryCancelAsync(_workerCts).ConfigureAwait(false);
 
         _workSignal?.Set();
         if (_dspWorkerThread is not null && _dspWorkerThread.IsAlive)
@@ -820,31 +873,31 @@ public sealed class WasapiAudioSession : IAudioSession
         }
         _dspWorkerThread = null;
 
-        _workerCts?.Dispose();
+        SafeGuard.TryDispose(_workerCts, _logger, "WorkerCts");
         _workerCts = null;
-        _workSignal?.Dispose();
+        SafeGuard.TryDispose(_workSignal, _logger, "WorkSignal");
         _workSignal = null;
 
         // 4. Stop & dispose render consumers
         if (_monitorPlayer is not null)
         {
             _monitorPlayer.PlaybackStopped -= OnRenderPlaybackStopped;
-            try { _monitorPlayer.Stop(); } catch { }
-            try { _monitorPlayer.Dispose(); } catch { }
+            SafeGuard.TryHardwareStop(_monitorPlayer.Stop, _logger, "MonitorPlayer.Stop");
+            SafeGuard.TryDispose(_monitorPlayer, _logger, "MonitorPlayer.Dispose");
             _monitorPlayer = null;
         }
 
         if (_cablePlayer is not null)
         {
             _cablePlayer.PlaybackStopped -= OnRenderPlaybackStopped;
-            try { _cablePlayer.Stop(); } catch { }
-            try { _cablePlayer.Dispose(); } catch { }
+            SafeGuard.TryHardwareStop(_cablePlayer.Stop, _logger, "CablePlayer.Stop");
+            SafeGuard.TryDispose(_cablePlayer, _logger, "CablePlayer.Dispose");
             _cablePlayer = null;
         }
 
         if (_recorderHw is not null)
         {
-            try { _recorderHw.Dispose(); } catch { }
+            SafeGuard.TryDispose(_recorderHw, _logger, "WasapiRecorder.Dispose");
             _recorderHw = null;
         }
 

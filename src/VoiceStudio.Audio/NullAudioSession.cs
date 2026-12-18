@@ -11,6 +11,7 @@ public sealed class NullAudioSession : IAudioSession
 {
     private readonly SessionStateMachine _stateMachine = new();
     private bool _micMute;
+    private bool _bypass;
     private bool _disposed;
 
     public event EventHandler? StateChanged;
@@ -20,6 +21,7 @@ public sealed class NullAudioSession : IAudioSession
     public QuickCheckState QuickCheckState => _stateMachine.QuickCheckState;
     public bool MasterMute => _stateMachine.MasterMute;
     public bool MicMute => _micMute;
+    public bool Bypass => _bypass;
     public AudioErrorCode LastError => _stateMachine.LastError;
     public string? LastErrorMessage => _stateMachine.LastErrorMessage;
     public MeterSnapshot CurrentMeter => MeterSnapshot.Silent;
@@ -44,6 +46,9 @@ public sealed class NullAudioSession : IAudioSession
         return Task.CompletedTask;
     }
 
+    public Task<bool> RebindRoutesIfLiveAsync(AppSettings settings, CancellationToken cancellationToken) =>
+        Task.FromResult(true);
+
     public void UpdateSettings(AppSettings settings)
     {
     }
@@ -61,6 +66,11 @@ public sealed class NullAudioSession : IAudioSession
     }
 
     public void SetBypass(bool bypass)
+    {
+        _bypass = bypass;
+    }
+
+    public void ResetClipCounter()
     {
     }
 
