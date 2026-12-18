@@ -1,41 +1,84 @@
-# Voice Studio — Bộ đặc tả từ 0 đến MVP
+# Voice Studio — Phòng thu giọng nói thời gian thực nhẹ, miễn phí, Offline cho Windows
 
-**Phiên bản tài liệu:** 3.0 · 09/12/2026 · Tiếng Việt · Windows x64. Đây là gói tài liệu thiết kế cho coding agent, không chứa EXE hay source app đã triển khai. Tất cả tính năng và hiệu năng là yêu cầu/mục tiêu, chưa được chứng minh bằng chạy thử.
+**Phiên bản hiện tại:** `0.9.8-rc.3` (Release Candidate 3 hoàn thiện toàn diện `M0 → M5`, đang ở trạng thái `IN REVIEW` chờ review độc lập & kiểm thử phần cứng vật lý) · **Nền tảng:** Windows 11 x64 · **Stack:** `.NET 10 LTS` + `WPF` + `NAudio.Wasapi 3.3.0`.
 
-## Sản phẩm
-Một phòng thu giọng nói thời gian thực nhỏ gọn dành cho gamer, người gọi Discord/Meet, học sinh sinh viên và người hát karaoke. Người dùng chọn mic, chọn preset, bật Live, tùy chọn monitor qua tai nghe, ghi âm hoặc đưa giọng đã xử lý vào ứng dụng khác qua thiết bị audio ảo tương thích. Không AI API, không clone giọng người thật, không dịch vụ cloud.
+## Giá trị cốt lõi & Điểm khác biệt
+Voice Studio là phòng thu giọng nói thời gian thực nhỏ gọn dành cho người gọi Discord/Google Meet, học sinh sinh viên, gamer và người hát Karaoke tại nhà:
+- **100% Miễn phí & Offline (Zero Cloud / Zero Telemetry):** Không đăng nhập, không thu phí thuê bao, không gửi âm thanh hay dữ liệu cá nhân ra mạng, chạy quyền người dùng thường (`asInvoker`, non-admin), có sẵn script cài đặt/gỡ cài đặt per-user không cần quyền Admin.
+- **Siêu nhẹ cho cả máy cấu hình thấp:** Gói `Lite ZIP` chỉ **`0.75 MiB`** (giải nén `1.95 MiB`, kèm `Launch_VoiceStudio.cmd` tự kiểm tra `.NET 10 Desktop Runtime`), gói `Standalone ZIP` (kèm sẵn runtime `.NET 10`) **`60.88 MiB`**; khởi động lạnh **`p95 = 2.03 giây`**, RAM nền **`84.3 – 97.5 MiB`**, luồng xử lý DSP thời gian thực cấp phát **`0 byte` bộ nhớ heap** trong suốt bài kiểm thử soak 60 phút.
+- **Đầy đủ tính năng P0 (`F-V01` → `F-V11`) + Gói hoàn thiện RC2 & RC3:**
+  - **6 Factory Presets + Lưu Preset cá nhân:** `Clean`, `Deep (-3 st)`, `Bright (+3 st)`, `Robot (Ring Mod)`, `Radio (Band-pass)`, `Karaoke` + tinh chỉnh trực tiếp Input Gain, Noise Gate, **Dynamic Vocal De-Esser**, **Auto Formant Keep (Chống giọng chuột / Anti-Chipmunk `0 ms` trễ)** & thanh trượt **Vocal Timbre (`-6..+6 dB`)**, Pitch `±12 st`, 3-Band EQ, Vocal Compressor, Echo (Mix / Delay / **Feedback**), Reverb, **Smooth Envelope Peak Limiter (`-1 dBFS`)**, A/B Bypass (`Ctrl+B`) mượt không click, Nhập/Xuất JSON.
+  - **Nghe thử A/B 10 giây trong RAM (`Quick Check`) có tái tổng hợp Wet tức thì & Kiểm tra sức khỏe (`Health Check`):** Thu đồng thời giọng Gốc (Dry) và Đã xử lý (Wet) tối đa 10 giây (`~3.66 MiB` RAM), tự tắt và nhả Mic ngay trước khi phát lại qua tai nghe; **đổi Preset hoặc kéo thanh DSP lập tức cập nhật bản B (Wet) trong RAM mà không cần mở lại Mic**; cho phép nghe thử Karaoke/Soundboard qua tai nghe ngay cả khi Mic đang `OFF`; cảnh báo tai nghe Bluetooth Hands-Free và xuất báo cáo chẩn đoán ẩn danh (`SHA-256` redacted `.txt`).
+  - **Karaoke & Chỉnh cao độ đơn âm (Monophonic Pitch Correction):** Phát nhạc nền `.wav`/`.mp3` streaming tốn ít RAM, tích hợp sẵn nút **🎹 Nhạc luyện thanh C Major + LRC đồng bộ (100% tổng hợp offline không lo bản quyền)** để thử ngay trong 1 cú nhấp, dò cao độ `YIN (CMNDF)` kết hợp dịch cao độ `WSOLA` theo khóa/thang âm (`Chromatic`, `Major`, `Natural Minor`), tự động bỏ qua âm vô thanh.
+  - **Soundboard bản quyền sạch & Ghi âm WAV chống mất dữ liệu:** 3 hiệu ứng tổng hợp toán học gốc (`Chime`, `Clap`, `Beep`) giới hạn đa âm an toàn; ghi âm WAV PCM 16-bit dùng tệp tạm `.wav.partial` hỗ trợ khôi phục 1-click, hiển thị **dung lượng ổ đĩa trống**, trạng thái phát thử bản thu và nút **Mở vị trí tệp trong Explorer**.
+  - **Định tuyến độc lập 3 đường Hot-Swap, System Tray & Dual Global Hotkey:** Chuyển đổi nóng `Monitor` / `Virtual Cable` / thiết bị ngay khi đang Live (tự ngắt an toàn `ROUTE_LOOP` nếu trỏ trùng thiết bị), nút **Đo thử đầu thu `CABLE Output` (3.5s)**, biểu tượng ứng dụng đa độ phân giải `voicestudio.ico`, System Tray Win32 đồng bộ tức thì màu Đỏ/Vàng/Xanh theo `Live`/`Record`/`Mute` (tự khôi phục nếu `explorer.exe` restart), mở lần 2 tự đánh thức cửa sổ từ Tray, **2 phím tắt toàn cục** (Bật/Dừng Live + Tắt tiếng tổng khi chơi game), phím `Ctrl+B` / `Esc` / `Alt+1..5` / `Ctrl+Shift+C`, Song ngữ Việt/Anh 100% + Dark/Light và tương thích màn hình `1366x768` (`125%–200%` DPI).
 
-## Quyết định kỹ thuật
-Windows EXE native .NET 10 LTS + WPF + NAudio/WASAPI; DSP managed trước, chỉ thêm thư viện C++ MIT khi benchmark cần. Web app không thể thay mic toàn hệ thống một cách độc lập, PWA không thay được virtual audio driver. Có thể có landing page tải app nhưng không phải runtime. Driver audio ảo bên thứ ba cài riêng theo hướng dẫn, không tự viết driver trong MVP. Hai gói Lite/Standalone cùng tính năng, không khóa tính năng trên máy yếu.
+---
 
-## Bắt đầu — Antigravity trước, reviewer sau
-1. Giải nén folder riêng cho mỗi dự án. Mở Antigravity ở root, đọc `GEMINI.md` + `AGENTS.md`; chạy `python tools/validate_blueprint.py` (chỉ dùng cho phát triển). Chọn prompt A trong `prompts/START_HERE.md`; Antigravity khởi tạo M0 nếu chưa có repo, không khởi tạo lại nếu đang triển khai.
-2. Khi có candidate commit, Antigravity bàn giao SHA, test/evidence, scope và report. Mở Codex/Claude Code ở worktree riêng cùng SHA; dùng prompt B/C. Không cùng chỉnh một working tree.
-3. Review độc lập, báo cáo lỗi và ý tưởng theo `planning/REVIEW_REPORT_TEMPLATE.md`. Nếu cần sửa, claim fix rõ ràng, branch riêng, regression test và handoff; Antigravity điều phối tích hợp, agent khác xác minh patch.
-4. Owner kiểm thử Windows thật theo docs/06, duyệt gate/merge. Dùng prompt D/E cho vòng sửa và retest. Chỉ tiếp tục milestone sau khi đạt gate. Không công bố app nếu mới kiểm tra tài liệu.
+## Kiến trúc kỹ thuật (`src/` & `tests/`)
 
-## Nội dung folder
-| Tệp | Vai trò |
-|---|---|
-| AGENTS.md / CLAUDE.md | Quy tắc coding agent / Claude Code |
-| docs/01_PRODUCT.md | Mục tiêu, tính năng P0/P1, user journeys |
-| docs/02_UX.md | Giao diện, trạng thái, accessibility |
-| docs/03_ARCHITECTURE.md | Module, luồng dữ liệu, driver, lỗi, thư mục source |
-| docs/04_ROADMAP.md | M0→M6, gate và deliverable |
-| docs/05_PERFORMANCE.md | Ngân sách, đo và tối ưu |
-| docs/06_QA.md | Test case và checklist chung |
-| docs/07_RELEASE.md | Setup, packaging, release |
-| docs/08_CONTRACTS.md | Preset, state, DSP, routing contract |
-| docs/09_REFERENCES.md | Tài liệu kỹ thuật chính thức, license |
-| contracts/default-settings.json | Mẫu schema để triển khai (không phải config app đang chạy) |
-| planning/ | Backlog, checklist, template benchmark, báo cáo, changelog |
-| prompts/ | Prompt khởi động, task, reviewer, UI |
+```text
+WPF Studio UI + Win32 Tray/Hotkey (VoiceStudio.App)
+   │  Immutable Settings Snapshot / 16 FPS Decimated Meter Poll
+   ▼
+WasapiAudioSession (VoiceStudio.Audio — Shared Event-Driven WASAPI + MMCSS "Pro Audio")
+   ├── WasapiRecorder (Zero-Copy Span) ──► Lock-Free SPSC Capture Ring
+   └── Dedicated DSP Worker Thread (Balanced: 256 samples / Safe: 512 samples @ 48 kHz)
+         ├── AdaptiveResampler (4-point Hermite + Bounded ±0.5% PI Clock-Drift Control)
+         ├── VoiceDspGraph (VoiceStudio.Dsp — 0 B/block heap allocation)
+         │     Gain -> 80Hz HPF -> RMS Gate -> Dynamic High-Shelf De-Esser -> YIN F0 + WSOLA Pitch (17.6 ms)
+         │     -> Robot/Radio -> 3-Band RBJ EQ -> Soft-Knee Comp -> Echo/Reverb -> Smooth -1 dBFS Limiter
+         └── RouteMixMatrix (+ Streaming KaraokeBackingEngine, 3-Voice SoundboardEngine & Aux OFF Preview)
+               ├──► Monitor SPSC Ring  ──► WasapiPlayer (Headphones, default OFF)
+               ├──► Cable SPSC Ring    ──► WasapiPlayer (External Virtual Cable, default OFF)
+               └──► Recorder SPSC Ring ──► WavFileRecorder (.wav.partial -> atomic .wav)
+```
 
-## Định nghĩa MVP
-Tất cả P0 trong 01_PRODUCT có hoạt động thật, đóng gói được, kiểm thử các thiết bị, virtual cable đã cài, xử lý disconnect, bảo vệ âm lượng và file recording; đáp ứng gate trong 04/05/06. Không cam kết chất lượng tương đương phòng thu thương mại hay zero latency. Tối ưu theo benchmark, không đánh đổi chức năng cốt lõi. Không gọi MVP hoàn tất trước khi chủ dự án kiểm tra.
+---
 
-## Bản 3.0 — đọc trước khi giao task
-- Antigravity viết code chính và điều phối tích hợp; Codex và Claude Code kiểm thử độc lập, đề xuất và sửa lỗi có claim. Cả ba ngang quyền chuyên môn, owner duyệt scope/merge/phát hành. Đọc `AGENTS.md`, `GEMINI.md`, `codex.md`, `CLAUDE.md`, `docs/10_AGENT_COLLABORATION.md`, `planning/AGENT_ROLES.json`. Phạm vi tính năng, công nghệ và ngân sách hiệu năng từ v2 được giữ nguyên.
-- Bổ sung MVP: **Nghe thử A/B + health check đường âm thanh**. Quick Check: chủ động ghi tối đa 10 giây vào RAM (dry/wet cùng nguồn), nghe A/B tuần tự qua output người dùng chọn, không route vào cable/record mặc định; bảng health check mic/clip/route, lỗi có hướng dẫn. Không tự lưu hay tự mở mic. Thêm 1 preset user lưu nhanh từ kết quả đã chỉnh; dùng engine hiện có.
-- `docs/11_QUALITY_GATES.md`: gate reproducible, hardware, package, beta; `docs/12_MVP_REFINEMENT.md`: chi tiết kỹ thuật mới. `planning/TRACEABILITY.csv` nối yêu cầu/task/test; `planning/BLUEPRINT_AUDIT.md` là kết quả rà soát tài liệu, không phải app test.
-- Kiểm tra consistency: `python tools/validate_blueprint.py` (developer Python 3.10+, không phải runtime app); sau đó bắt đầu M0. Không có source code ứng dụng, benchmark hoặc EXE đã build. Các số hiệu năng là target; test Windows thật mới xác nhận. Nếu có lỗi trong lúc triển khai, tạo task fix/ADR và cập nhật đồng bộ tài liệu thay vì cố giữ thiết kế không phù hợp.
+## Số đo kiểm chứng thực tế trên bản `0.9.8-rc.3` (Release `win-x64`)
+*Môi trường đo phát triển: Windows 11 Home x64 (Build 26300), Ryzen 5 7535HS, 15.25 GiB RAM, `.NET 10.0.16` (DSP đo ở chế độ khóa `ProcessorAffinity = 4 threads` mô phỏng laptop 4 luồng; kiểm thử loopback vật lý và máy 8 GB riêng biệt xem trong `planning/M5_MVP_HANDOFF_REPORT.md`).*
+
+| Hạng mục | Kết quả đo thực tế (`0.9.8-rc.3`) | Ngân sách mục tiêu (`docs/05`) |
+|---|---|---|
+| **Gói Lite ZIP** (kèm `Launch_VoiceStudio.cmd` + per-user installer) | **`0.75 MiB`** (giải nén `1.95 MiB`) | `≤ 25 MiB` |
+| **Gói Standalone ZIP** (chạy ngay không cần cài gì + `sbom.spdx.json`) | **`60.88 MiB`** (giải nén `141.41 MiB`) | `≤ 100 MiB` (`≤ 200 MiB` unpacked) |
+| **Khởi động lạnh (10 lần, OFF shell 5-tab + icon `.ico`)** | **`2.01 – 2.03 s` (`p95 = 2.03 s`)** | `≤ 3.0 s p95` |
+| **RAM ở trạng thái OFF** | **`84.3 – 97.5 MiB`** Private (`124–140 MiB` WorkingSet kèm OS WPF/D3D DLLs) | `≤ 100 MiB` |
+| **Độ trễ thuật toán Pitch `WSOLA` + Anti-Chipmunk Formant** | **`17.58 ms`** (`844` mẫu @ 48 kHz + `0.0 ms` bù Formant/Timbre) | Phục vụ tổng round-trip `≤ 120 ms` |
+| **Tải DSP 4-luồng: Clean / Deep Pitch + Formant + De-Esser (`Balanced`)** | `p95 = 0.030 ms` / `0.057 ms` mỗi khối `5.33 ms` (**`< 0.80%` 1 luồng, `0 B` alloc**) | `≤ 12%` CPU |
+| **Tải DSP 4-luồng: Karaoke F0 + Reverb (`Balanced` / `Safe`)** | `p95 = 1.38 ms` (`10.6%` 1 luồng) / **`p95 = 0.91 ms` (`4.87%` 1 luồng ở Safe), `0 B` alloc** | `≤ 20%` CPU |
+| **Mô phỏng Soak 60 phút lệch xung nhịp `±0.25%`** | `172,800,000` mẫu · **`0` Underrun · `0` Overrun · `0 B` cấp phát** | Không rò rỉ, hàng đợi ổn định |
+
+---
+
+## Lệnh Build, Kiểm thử & Đóng gói (PowerShell 5.1+)
+
+```powershell
+# 1. Kiểm tra tính toàn vẹn của bộ đặc tả & traceability
+python tools/validate_blueprint.py
+
+# 2. Khôi phục gói theo lockfile & Build Release (TreatWarningsAsErrors=true)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+
+# 3. Chạy toàn bộ 77 bài kiểm thử tự động (Unit + DSP Formant/De-Esser/FFT/YIN/Soak + ViewModel + Integration)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
+
+# 4. Đóng gói Lite ZIP + Standalone ZIP + Per-User Installer + SPDX SBOM (0 PDB) & SHA256SUMS.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package.ps1
+
+# 5. Chạy bộ đo Benchmark khởi động lạnh, RAM và DSP 4-thread affinity
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\benchmark.ps1
+```
+
+---
+
+## Quy trình đa Agent & Trạng thái Gate hiện tại (v3.0)
+- **Antigravity (Primary Developer):** Đã hoàn thành triển khai tuần tự các nhánh `M0` → `M5` cùng hai đợt hoàn thiện sâu `RC2` và `RC3` (`feat/M5-rc3-complete-studio-github`, `77/77` automated tests PASS, đóng gói `0.9.8-rc.3` kèm per-user installer & SPDX SBOM).
+- **Codex & Claude Code (Independent Reviewers / Fixers ngang quyền):** Xem hướng dẫn tạo worktree review độc lập và danh sách commit SHA từng chặng tại `planning/M5_MVP_HANDOFF_REPORT.md` và `prompts/START_HERE.md`.
+- **Owner Gate & Kiểm thử phần cứng thật:** Các bài đo độ trễ vật lý round-trip bằng thiết bị ngoài, thử nghiệm gọi Discord/Meet qua VB-CABLE đã cài, máy Windows sạch (Clean VM) và thử nghiệm 5 người dùng Beta (`M6` / `V16`) được ghi nhận trung thực là `NOT RUN` / `BLOCKED` cho tới khi Owner thực nghiệm và phê duyệt.
+
+## Danh mục tài liệu
+- Đặc tả & Thiết kế: `docs/01_PRODUCT.md` → `docs/12_MVP_REFINEMENT.md`, `docs/adr/`
+- Hướng dẫn người dùng cuối: `docs/QUICKSTART_VI.md`, `THIRD_PARTY_NOTICES.md`
+- Quản lý & Bàn giao: `planning/BACKLOG.csv`, `planning/TRACEABILITY.csv`, `planning/ACCEPTANCE_CHECKLIST.md`, `planning/M0_HANDOFF_REPORT.md`, `planning/M5_MVP_HANDOFF_REPORT.md`

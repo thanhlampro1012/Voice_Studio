@@ -1,0 +1,46 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [ main, "feat/**", "fix/**", "test/**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-test-package:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK from global.json
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Setup Python 3.11 for blueprint check
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build Release (locked mode)
+        shell: pwsh
+        run: ./scripts/build.ps1
+
+      - name: Run Blueprint & Automated Tests
+        shell: pwsh
+        run: ./scripts/test.ps1
+
+      - name: Smoke Package (Lite & Standalone win-x64)
+        shell: pwsh
+        run: ./scripts/package.ps1
+
+      - name: Upload Release Candidate Artifacts & SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: voicestudio-win-x64-artifacts
+          retention-days: 7
+          path: |
+            artifacts/release/*.zip
+            artifacts/release/sbom.spdx.json
+            artifacts/release/SHA256SUMS.txt

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>VoiceStudio.App</RootNamespace>
+    <AssemblyName>VoiceStudio.App</AssemblyName>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishAot>false</PublishAot>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\icons\voicestudio.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\icons\voicestudio.ico">
+      <Link>Assets\voicestudio.ico</Link>
+    </Resource>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VoiceStudio.Core\VoiceStudio.Core.csproj" />
+    <ProjectReference Include="..\VoiceStudio.Audio\VoiceStudio.Audio.csproj" />
+    <ProjectReference Include="..\VoiceStudio.Dsp\VoiceStudio.Dsp.csproj" />
+    <ProjectReference Include="..\VoiceStudio.Storage\VoiceStudio.Storage.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\assets\sounds\*.*">
+      <Link>assets\sounds\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+</Project>
