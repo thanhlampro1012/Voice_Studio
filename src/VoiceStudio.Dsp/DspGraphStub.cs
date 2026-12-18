@@ -4,8 +4,8 @@ using VoiceStudio.Core.Contracts;
 using VoiceStudio.Core.Interfaces;
 
 /// <summary>
-/// M0 DSP foundation graph: enforces finite sanitization and -1 dBFS hard sample ceiling.
-/// Real effect nodes are added in M2.
+/// M0/M1 DSP foundation graph: enforces finite sanitization and -1 dBFS hard sample ceiling.
+/// Full M2 multi-stage DSP chain is implemented in VoiceDspGraph.
 /// </summary>
 public sealed class DspGraphStub : IDspGraph
 {
@@ -16,8 +16,14 @@ public sealed class DspGraphStub : IDspGraph
     public int SampleRate { get; private set; } = 48000;
     public int Channels { get; private set; } = 1;
     public bool Bypass { get; set; }
+    public int AlgorithmicLatencySamples => 0;
+    public PitchTelemetry LatestPitchTelemetry => PitchTelemetry.Inactive;
 
-    public void Configure(int sampleRate, VoiceSettings settings)
+    public void Configure(
+        int sampleRate,
+        VoiceSettings settings,
+        string presetId = "factory-clean",
+        QualityMode quality = QualityMode.Balanced)
     {
         ArgumentNullException.ThrowIfNull(settings);
         SampleRate = Math.Clamp(sampleRate, 8000, 192000);
@@ -55,18 +61,15 @@ public sealed class DspGraphStub : IDspGraph
                 continue;
             }
 
-            // Hard safety ceiling (-1 dBFS) always active, even under Bypass (docs/08_CONTRACTS.md).
             output[i] = Math.Clamp(scaled, -LimiterCeilingLinear, LimiterCeilingLinear);
         }
     }
 
     public void Reset()
     {
-        // Stateless in M0 stub; stateful filters will clear buffers here in M2.
     }
 
     public void Dispose()
     {
-        // No unmanaged resources in M0 stub.
     }
 }

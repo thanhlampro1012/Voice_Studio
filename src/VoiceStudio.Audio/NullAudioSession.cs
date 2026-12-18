@@ -5,26 +5,32 @@ using VoiceStudio.Core.Session;
 namespace VoiceStudio.Audio;
 
 /// <summary>
-/// M0 safe audio session placeholder: never enumerates, opens, or activates audio hardware.
-/// Replaced with real WASAPI session controller in M1 (V02/V03).
+/// Safe no-hardware audio session placeholder for M0/unit tests.
 /// </summary>
 public sealed class NullAudioSession : IAudioSession
 {
     private readonly SessionStateMachine _stateMachine = new();
+    private bool _micMute;
     private bool _disposed;
+
+    public event EventHandler? StateChanged;
 
     public EngineState State => _stateMachine.EngineState;
     public RecordState RecordState => _stateMachine.RecordState;
     public QuickCheckState QuickCheckState => _stateMachine.QuickCheckState;
     public bool MasterMute => _stateMachine.MasterMute;
+    public bool MicMute => _micMute;
     public AudioErrorCode LastError => _stateMachine.LastError;
     public string? LastErrorMessage => _stateMachine.LastErrorMessage;
     public MeterSnapshot CurrentMeter => MeterSnapshot.Silent;
+    public PitchTelemetry CurrentPitch => PitchTelemetry.Inactive;
+    public AudioFormatInfo? NegotiatedInputFormat => null;
+    public AudioFormatInfo? NegotiatedMonitorFormat => null;
+    public AudioFormatInfo? NegotiatedCableFormat => null;
 
     public Task<bool> StartAsync(AppSettings settings, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        // M0 intentionally does not activate any audio devices.
         return Task.FromResult(false);
     }
 
@@ -33,13 +39,29 @@ public sealed class NullAudioSession : IAudioSession
         if (_stateMachine.TryBeginStop())
         {
             _stateMachine.CompleteStop();
+            StateChanged?.Invoke(this, EventArgs.Empty);
         }
         return Task.CompletedTask;
+    }
+
+    public void UpdateSettings(AppSettings settings)
+    {
     }
 
     public void SetMasterMute(bool muted)
     {
         _stateMachine.SetMasterMute(muted);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetMicMute(bool muted)
+    {
+        _micMute = muted;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetBypass(bool bypass)
+    {
     }
 
     public void Dispose()

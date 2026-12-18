@@ -4,7 +4,11 @@ public sealed record AudioFormatInfo(
     int SampleRate,
     int Channels,
     int BitsPerSample,
-    bool IsIeeeFloat);
+    bool IsIeeeFloat)
+{
+    public override string ToString() =>
+        $"{SampleRate} Hz, {Channels}ch, {(IsIeeeFloat ? "Float32" : $"PCM{BitsPerSample}")}";
+}
 
 public sealed record AudioDeviceInfo(
     string EndpointId,
@@ -12,7 +16,9 @@ public sealed record AudioDeviceInfo(
     AudioDeviceFlow Flow,
     bool IsDefault,
     bool IsAvailable,
-    AudioFormatInfo? NativeFormat);
+    AudioFormatInfo? NativeFormat,
+    bool IsLikelyVirtualCable = false,
+    bool IsLikelySpeaker = false);
 
 public sealed record MeterSnapshot(
     float InputPeakDbfs,
@@ -26,6 +32,37 @@ public sealed record MeterSnapshot(
 {
     public static readonly MeterSnapshot Silent = new(-120f, -120f, -120f, -120f, 0, 0, 0, 0d);
 }
+
+public sealed record PitchTelemetry(
+    float DetectedFrequencyHz,
+    int TargetMidiNote,
+    string DetectedNoteName,
+    float CentsError,
+    float AppliedShiftSemitones,
+    bool IsVoiced)
+{
+    public static readonly PitchTelemetry Inactive = new(0f, 0, "--", 0f, 0f, false);
+}
+
+public enum DeviceChangeKind
+{
+    Added = 0,
+    Removed = 1,
+    StateChanged = 2,
+    DefaultChanged = 3
+}
+
+public sealed record DeviceChangeNotification(
+    string EndpointId,
+    AudioDeviceFlow? Flow,
+    DeviceChangeKind Kind);
+
+public sealed record RouteValidationResult(
+    bool IsValid,
+    AudioErrorCode ErrorCode,
+    string Message,
+    bool HasSpeakerFeedbackWarning = false,
+    bool HasMissingVirtualCableWarning = false);
 
 public sealed record PresetDefinition(
     string Id,

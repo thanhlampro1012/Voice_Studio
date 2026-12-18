@@ -17,26 +17,51 @@ public sealed class FakeAudioDeviceService : IAudioDeviceService
 {
     private readonly List<AudioDeviceInfo> _devices = [];
 
+    public event EventHandler<DeviceChangeNotification>? DeviceChanged;
+
     public void AddDevice(AudioDeviceInfo device) => _devices.Add(device);
+
+    public void SimulateDeviceChange(DeviceChangeNotification notification) =>
+        DeviceChanged?.Invoke(this, notification);
 
     public IReadOnlyList<AudioDeviceInfo> EnumerateDevices(AudioDeviceFlow flow) =>
         _devices.Where(d => d.Flow == flow).ToList();
 
     public AudioDeviceInfo? GetDeviceById(string endpointId) =>
         _devices.FirstOrDefault(d => string.Equals(d.EndpointId, endpointId, StringComparison.Ordinal));
+
+    public void StartWatching()
+    {
+    }
+
+    public void StopWatching()
+    {
+    }
+
+    public void Dispose()
+    {
+    }
 }
 
 public sealed class FakeAudioSession : IAudioSession
 {
     private readonly SessionStateMachine _sm = new();
+    private bool _micMute;
+
+    public event EventHandler? StateChanged;
 
     public EngineState State => _sm.EngineState;
     public RecordState RecordState => _sm.RecordState;
     public QuickCheckState QuickCheckState => _sm.QuickCheckState;
     public bool MasterMute => _sm.MasterMute;
+    public bool MicMute => _micMute;
     public AudioErrorCode LastError => _sm.LastError;
     public string? LastErrorMessage => _sm.LastErrorMessage;
     public MeterSnapshot CurrentMeter { get; private set; } = MeterSnapshot.Silent;
+    public PitchTelemetry CurrentPitch => PitchTelemetry.Inactive;
+    public AudioFormatInfo? NegotiatedInputFormat => null;
+    public AudioFormatInfo? NegotiatedMonitorFormat => null;
+    public AudioFormatInfo? NegotiatedCableFormat => null;
 
     public Task<bool> StartAsync(AppSettings settings, CancellationToken cancellationToken)
     {
@@ -48,10 +73,13 @@ public sealed class FakeAudioSession : IAudioSession
         if (string.IsNullOrWhiteSpace(settings.InputEndpointId))
         {
             _sm.Fail(AudioErrorCode.DeviceMissing, "Missing input device.");
+            StateChanged?.Invoke(this, EventArgs.Empty);
             return Task.FromResult(false);
         }
 
-        return Task.FromResult(_sm.TryCompleteStart(gen));
+        var ok = _sm.TryCompleteStart(gen);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        return Task.FromResult(ok);
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
@@ -60,11 +88,30 @@ public sealed class FakeAudioSession : IAudioSession
         {
             CurrentMeter = MeterSnapshot.Silent;
             _sm.CompleteStop();
+            StateChanged?.Invoke(this, EventArgs.Empty);
         }
         return Task.CompletedTask;
     }
 
-    public void SetMasterMute(bool muted) => _sm.SetMasterMute(muted);
+    public void UpdateSettings(AppSettings settings)
+    {
+    }
+
+    public void SetMasterMute(bool muted)
+    {
+        _sm.SetMasterMute(muted);
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetMicMute(bool muted)
+    {
+        _micMute = muted;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetBypass(bool bypass)
+    {
+    }
 
     public void Dispose()
     {
