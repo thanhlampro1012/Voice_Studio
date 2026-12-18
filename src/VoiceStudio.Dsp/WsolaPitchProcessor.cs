@@ -34,7 +34,8 @@ public sealed class WsolaPitchProcessor : IPitchProcessor
     public void Configure(int sampleRate, double semitones)
     {
         _sampleRate = Math.Clamp(sampleRate, 8000, 192000);
-        var clampedSt = double.IsFinite(semitones) ? Math.Clamp(semitones, -12.0, 12.0) : 0.0;
+        // Allow ±14 st total when combining ±12 st manual transpose + ±2 st singing correction
+        var clampedSt = double.IsFinite(semitones) ? Math.Clamp(semitones, -14.0, 14.0) : 0.0;
         _targetRatio = Math.Pow(2.0, clampedSt / 12.0);
     }
 

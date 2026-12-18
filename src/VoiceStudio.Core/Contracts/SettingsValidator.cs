@@ -141,6 +141,15 @@ public static class SettingsValidator
         if (!TryClampFinite(voice.ReverbWet, 0.0, 0.5, "reverbWet", out v, ref clamped, out error)) return false;
         voice.ReverbWet = v;
 
+        if (string.IsNullOrWhiteSpace(voice.CharacterMode))
+        {
+            voice.CharacterMode = "normal";
+        }
+        else
+        {
+            voice.CharacterMode = NormalizeChoice(voice.CharacterMode, "normal", ["normal", "robot", "radio"], ref clamped);
+        }
+
         voice.Correction ??= new PitchCorrectionSettings();
         if (!TryClampFinite(voice.Correction.Strength, 0.0, 1.0, "correction.strength", out v, ref clamped, out error)) return false;
         voice.Correction.Strength = v;

@@ -79,6 +79,9 @@ public sealed class VoiceSettings
     [JsonPropertyName("reverbWet")]
     public double ReverbWet { get; set; }
 
+    [JsonPropertyName("characterMode")]
+    public string? CharacterMode { get; set; }
+
     [JsonPropertyName("correction")]
     public PitchCorrectionSettings Correction { get; set; } = new();
 
@@ -97,6 +100,7 @@ public sealed class VoiceSettings
         EchoFeedback = EchoFeedback,
         EchoWet = EchoWet,
         ReverbWet = ReverbWet,
+        CharacterMode = CharacterMode,
         Correction = Correction?.Clone() ?? new PitchCorrectionSettings()
     };
 }
