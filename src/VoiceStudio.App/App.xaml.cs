@@ -40,11 +40,19 @@ public partial class App : Application
         base.OnStartup(e);
 
         var smokeExit = e.Args.Any(a => string.Equals(a, "--smoke-exit", StringComparison.OrdinalIgnoreCase));
+        var capturePngPath = GetArgValue(e.Args, "--capture-png");
+        var isNonInteractive = smokeExit || !string.IsNullOrWhiteSpace(capturePngPath);
+        var themeOverride = GetArgValue(e.Args, "--theme");
+        var tabOverride = GetArgValue(e.Args, "--tab");
+        var loadPracticeDemo = e.Args.Any(a => string.Equals(a, "--load-practice", StringComparison.OrdinalIgnoreCase));
+        var hideOnboarding = e.Args.Any(a => string.Equals(a, "--hide-onboarding", StringComparison.OrdinalIgnoreCase));
+        var widthOverride = double.TryParse(GetArgValue(e.Args, "--width"), out var wVal) && wVal >= 860 ? wVal : (double?)null;
+        var heightOverride = double.TryParse(GetArgValue(e.Args, "--height"), out var hVal) && hVal >= 540 ? hVal : (double?)null;
 
         _instanceGuard = new SingleInstanceGuard();
         if (!_instanceGuard.TryAcquire())
         {
-            if (!smokeExit)
+            if (!isNonInteractive)
             {
                 SingleInstanceGuard.TrySignalExistingInstance();
             }
@@ -60,6 +68,11 @@ public partial class App : Application
         if (!string.IsNullOrWhiteSpace(loadOutcome.WarningMessage))
         {
             _logger.Warn(loadOutcome.WarningMessage);
+        }
+
+        if (!string.IsNullOrWhiteSpace(themeOverride))
+        {
+            loadOutcome.Settings.Theme = string.Equals(themeOverride, "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
         }
 
         ApplyStudioTheme(loadOutcome.Settings.Theme);
@@ -100,10 +113,25 @@ public partial class App : Application
         _viewModel.ThemeRequested += ApplyStudioTheme;
         _viewModel.LanguageChanged += _ => UpdateTrayMenuHeaders(_viewModel);
 
-        var window = new MainWindow(_viewModel, smokeExit);
+        if (int.TryParse(tabOverride, out var tabIdx) && tabIdx is >= 0 and <= 4)
+        {
+            _viewModel.SelectedTabIndex = tabIdx;
+        }
+        if (loadPracticeDemo)
+        {
+            _viewModel.LoadBuiltInPracticeTrack();
+        }
+        if (hideOnboarding)
+        {
+            _viewModel.ShowOnboardingBanner = false;
+        }
+
+        var window = new MainWindow(_viewModel, smokeExit, capturePngPath);
+        if (widthOverride.HasValue) window.Width = widthOverride.Value;
+        if (heightOverride.HasValue) window.Height = heightOverride.Value;
         MainWindow = window;
 
-        if (!smokeExit)
+        if (!isNonInteractive)
         {
             InitializeSystemTray(window, _viewModel);
             _instanceGuard.SecondInstanceSignaled += (_, _) =>
@@ -212,6 +240,18 @@ public partial class App : Application
         if (_trayRecordItem is not null) _trayRecordItem.Header = vm.Strings.TrayToggleRecord;
         if (_trayMuteItem is not null) _trayMuteItem.Header = vm.Strings.TrayToggleMute;
         if (_trayExitItem is not null) _trayExitItem.Header = vm.Strings.TrayExit;
+    }
+
+    private static string? GetArgValue(string[] args, string flag)
+    {
+        for (var i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], flag, StringComparison.OrdinalIgnoreCase))
+            {
+                return args[i + 1];
+            }
+        }
+        return null;
     }
 
     protected override void OnExit(ExitEventArgs e)

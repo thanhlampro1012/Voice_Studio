@@ -87,12 +87,12 @@ public sealed class AppStrings : ObservableObject
     public string BtnExportPreset => _isEn ? "Export JSON" : "Xuất JSON";
     public string BtnResetAllDsp => _isEn ? "Reset to Preset" : "Khôi phục Preset";
 
-    public string LblInputGain => _isEn ? "Input Gain (-24 to +12 dB):" : "Độ lợi đầu vào (Input Gain):";
-    public string LblPitchShift => _isEn ? "Voice Pitch (±12 semitones):" : "Cao độ giọng (Pitch ±12 st):";
-    public string LblNoiseGate => _isEn ? "Noise Gate (Background suppressor)" : "Cổng lọc ồn nền (Noise Gate)";
-    public string LblDeEsser => _isEn ? "Dynamic De-Esser (Tame harsh 'S' on cheap mics)" : "Khử chói âm gió (De-Esser cho mic phổ thông)";
-    public string ChkAutoFormant => _isEn ? "Auto Formant Keep (Anti-Chipmunk pitch)" : "Giữ âm sắc tự nhiên khi đổi Pitch (Chống giọng chuột)";
-    public string LblTimbreTilt => _isEn ? "Vocal Timbre (-6 Warm ↔ +6 Bright):" : "Âm sắc Timbre (-6 Ấm dày ↔ +6 Sáng rõ):";
+    public string LblInputGain => _isEn ? "Input Gain:" : "Độ lợi Mic (Gain):";
+    public string LblPitchShift => _isEn ? "Voice Pitch (±12 st):" : "Cao độ (Pitch ±12 st):";
+    public string LblNoiseGate => _isEn ? "Noise Gate" : "Lọc ồn nền (Gate)";
+    public string LblDeEsser => _isEn ? "Dynamic De-Esser (Tame harsh 'S' sounds)" : "Khử chói âm gió (De-Esser cho mic phổ thông)";
+    public string ChkAutoFormant => _isEn ? "Auto Formant Keep (Anti-Chipmunk pitch)" : "Giữ âm sắc tự nhiên (Chống giọng chuột)";
+    public string LblTimbreTilt => _isEn ? "Timbre (-6 Warm ↔ +6 Bright):" : "Âm sắc Timbre (-6 ↔ +6):";
     public string LblCharacterMode => _isEn ? "Voice Character Mode:" : "Âm sắc đặc biệt (Character Mode):";
     public string SectionEq => _isEn ? "3-Band Studio Equalizer (EQ)" : "Bộ cân bằng âm sắc 3 dải (3-Band Studio EQ)";
     public string LblEqLow => _isEn ? "Low (140 Hz)" : "Trầm (Low 140Hz)";

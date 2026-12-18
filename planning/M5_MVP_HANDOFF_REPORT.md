@@ -33,9 +33,9 @@ Toàn bộ lịch sử được tách thành các nhánh xếp chồng sạch t�
   - `VoiceStudio.Dsp.Tests`: **23/23 PASS** (bổ sung xác minh phổ & `0 B` allocation cho `AutoFormantKeep` Anti-Chipmunk và `TimbreTiltDb` bên cạnh `VocalDeEsser`, `SmoothPeakLimiter`, `WSOLA`, `YIN`, và soak 60 phút `172,800,000` mẫu `0` drop / `0 B` alloc).
   - `VoiceStudio.Integration.Tests`: **21/21 PASS** (bổ sung `QuickCheckController.ReprocessWetBuffer`, `KaraokeBackingEngine.TryLoadSynthesizedTrack`, `SingleInstanceGuard` second-instance wakeup signal, và kiểm thử ViewModel cho Practice track, QuickCheck live re-tune, `StatusBadgeTone`, `Esc` overlay, `MuteHotkey`).
 - **`scripts/package.ps1` (`0.9.8-rc.3` `win-x64`, `PublishTrimmed=false`, `0` `.pdb` files, kèm per-user install/uninstall scripts, `voicestudio.ico` & SPDX 2.3 SBOM):**
-  - `VoiceStudio-0.9.8-rc.3-win-x64-lite.zip`: **`0.75 MiB`** (unpacked `1.95 MiB`, kèm `Launch_VoiceStudio.cmd`) · SHA-256: `e6a1e8b98fe6e644b1c7f8cca6d534282aef381cded8ce47444be2d2da176151`
-  - `VoiceStudio-0.9.8-rc.3-win-x64-standalone.zip`: **`60.88 MiB`** (unpacked `141.41 MiB`) · SHA-256: `eeb0cd9b1e76af0ef2b938295c3b8c81cb401afb996f98ffdcac8269f52bc99d`
-  - `sbom.spdx.json` (SPDX 2.3 Software Bill of Materials): SHA-256: `4a7b44c47ddd58188a1d10b44187929419dcd8897c14d852e0a5663a2d51635f`
+  - `VoiceStudio-0.9.8-rc.3-win-x64-lite.zip`: **`0.75 MiB`** (unpacked `1.95 MiB`, kèm `Launch_VoiceStudio.cmd`) · SHA-256: `1b6aa5cce2f3553637cfa4f6aa0faf361a2f1d523bfe1b16ef258dee02f0c625`
+  - `VoiceStudio-0.9.8-rc.3-win-x64-standalone.zip`: **`60.88 MiB`** (unpacked `141.41 MiB`) · SHA-256: `19247c1c5963a2a4f96ed2b80de75d91e621bf6fbda3e56488f5bf2ace19274c`
+  - `sbom.spdx.json` (SPDX 2.3 Software Bill of Materials): SHA-256: `05dd434ee77572312cd6a3e3aa8cac5c6a5ee7b40f9b5cca82763af3ca4d5c47`
   - Giải nén & chạy thực tế từ đường dẫn tiếng Việt có dấu + khoảng trắng (`artifacts/qa/kiểm thử rc3/VoiceStudio.App.exe --smoke-exit` và `Launch_VoiceStudio.cmd --smoke-exit`): **Exit `0` (PASS)**.
 
 ---

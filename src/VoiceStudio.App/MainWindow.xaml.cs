@@ -4,6 +4,8 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using VoiceStudio.App.Interop;
@@ -17,15 +19,17 @@ public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm;
     private readonly bool _smokeExit;
+    private readonly string? _capturePngPath;
     private readonly DispatcherTimer _meterTimer;
     private readonly GlobalHotkeyManager _hotkeyManager = new();
     private bool _explicitExitRequested;
 
-    public MainWindow(MainViewModel viewModel, bool smokeExit = false)
+    public MainWindow(MainViewModel viewModel, bool smokeExit = false, string? capturePngPath = null)
     {
         InitializeComponent();
         _vm = viewModel;
-        _smokeExit = smokeExit;
+        _smokeExit = smokeExit || !string.IsNullOrWhiteSpace(capturePngPath);
+        _capturePngPath = capturePngPath;
         DataContext = _vm;
 
         // Fit cleanly inside small / high-DPI screens (e.g. 1366x768 @ 125%/150% DPI, SYS-04)
@@ -133,6 +137,24 @@ public partial class MainWindow : Window
     private void OnMainWindowContentRendered(object? sender, EventArgs e)
     {
         ContentRendered -= OnMainWindowContentRendered;
+        if (!string.IsNullOrWhiteSpace(_capturePngPath))
+        {
+            _explicitExitRequested = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                try
+                {
+                    CaptureVisualToPng(_capturePngPath);
+                }
+                finally
+                {
+                    Close();
+                    Application.Current?.Shutdown(0);
+                }
+            });
+            return;
+        }
+
         if (_smokeExit)
         {
             _explicitExitRequested = true;
@@ -146,6 +168,41 @@ public partial class MainWindow : Window
 
         GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
         UpdateMeterTimerRunningState();
+    }
+
+    private void CaptureVisualToPng(string outputPath)
+    {
+        UpdateLayout();
+        if (Content is not FrameworkElement root || root.ActualWidth <= 0 || root.ActualHeight <= 0)
+        {
+            return;
+        }
+
+        const double dpi = 144.0; // Crisp 1.5x HiDPI render
+        var scale = dpi / 96.0;
+        var pxW = Math.Max(1, (int)Math.Ceiling(root.ActualWidth * scale));
+        var pxH = Math.Max(1, (int)Math.Ceiling(root.ActualHeight * scale));
+
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+        }
+
+        var rtb = new RenderTargetBitmap(pxW, pxH, dpi, dpi, PixelFormats.Pbgra32);
+        rtb.Render(dv);
+
+        var dir = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+        using var fs = File.Create(outputPath);
+        encoder.Save(fs);
     }
 
     private void OnWindowStateChanged(object? sender, EventArgs e) => UpdateMeterTimerRunningState();

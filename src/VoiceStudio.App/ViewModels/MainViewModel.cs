@@ -17,7 +17,10 @@ using VoiceStudio.Storage;
 
 namespace VoiceStudio.App.ViewModels;
 
-public sealed record HotkeyChoice(string Id, string DisplayLabel, HotkeyBinding? Binding);
+public sealed record HotkeyChoice(string Id, string DisplayLabel, HotkeyBinding? Binding)
+{
+    public override string ToString() => DisplayLabel;
+}
 
 public sealed class MainViewModel : ObservableObject, IDisposable
 {
@@ -43,7 +46,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private int _selectedTabIndex;
 
     // UI Status & Telemetry
-    private string _statusBadgeText = "○ OFF — Tắt";
+    private string _statusBadgeText = "OFF — Tắt";
     private string _statusBadgeTone = "off";
     private string _statusBannerMessage = "Sẵn sàng. Microphone đang TẮT — chỉ kích hoạt khi bạn bấm Bắt đầu Live hoặc Nghe thử A/B.";
     private bool _hasErrorBanner;
@@ -1926,14 +1929,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         StatusBadgeText = state switch
         {
-            EngineState.Starting => "◌ STARTING...",
-            EngineState.Live when rec && muted => "◉ REC ● (MUTED)",
-            EngineState.Live when rec => "◉ LIVE · REC ●",
-            EngineState.Live when muted => "⊘ LIVE (MUTED)",
-            EngineState.Live => en ? "● LIVE — Active" : "● LIVE — Đang chạy",
-            EngineState.Stopping => "◌ STOPPING...",
+            EngineState.Starting => "STARTING...",
+            EngineState.Live when rec && muted => "REC ● (MUTED)",
+            EngineState.Live when rec => "LIVE · REC ●",
+            EngineState.Live when muted => "LIVE (MUTED)",
+            EngineState.Live => en ? "LIVE — Active" : "LIVE — Đang chạy",
+            EngineState.Stopping => "STOPPING...",
             EngineState.Error => $"⚠ ERROR ({_audioSession.LastError.ToContractCode()})",
-            _ => muted ? "⊘ OFF (MUTED)" : (en ? "○ OFF — Safe" : "○ OFF — Tắt")
+            _ => muted ? "OFF (MUTED)" : (en ? "OFF — Safe" : "OFF — Tắt")
         };
 
         StatusBadgeTone = state switch

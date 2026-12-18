@@ -1,6 +1,24 @@
 # Voice Studio — Phòng thu giọng nói thời gian thực nhẹ, miễn phí, Offline cho Windows
 
+[![Windows CI](https://github.com/thanhlampro1012/Voice_Studio/actions/workflows/windows-ci.yml/badge.svg)](https://github.com/thanhlampro1012/Voice_Studio/actions/workflows/windows-ci.yml)
+[![Release](https://img.shields.io/github/v/release/thanhlampro1012/Voice_Studio?include_prereleases&label=Release&color=46B9A8)](https://github.com/thanhlampro1012/Voice_Studio/releases)
+[![.NET 10 LTS](https://img.shields.io/badge/.NET-10%20LTS%20WPF-512BD4)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-46B9A8.svg)](LICENSE)
+[![Offline](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20Telemetry-202328)](#giá-trị-cốt-lõi--điểm-khác-biệt)
+
 **Phiên bản hiện tại:** `0.9.8-rc.3` (Release Candidate 3 hoàn thiện toàn diện `M0 → M5`, đang ở trạng thái `IN REVIEW` chờ review độc lập & kiểm thử phần cứng vật lý) · **Nền tảng:** Windows 11 x64 · **Stack:** `.NET 10 LTS` + `WPF` + `NAudio.Wasapi 3.3.0`.
+
+> **Tải bản chạy ngay (không cần cài Dev Tools):** Truy cập [GitHub Releases](https://github.com/thanhlampro1012/Voice_Studio/releases) để tải `VoiceStudio-0.9.8-rc.3-win-x64-standalone.zip` (`60.9 MiB`, chạy ngay trên máy Windows 11 sạch) hoặc `VoiceStudio-0.9.8-rc.3-win-x64-lite.zip` (`0.75 MiB`, dành cho máy đã có `.NET 10 Desktop Runtime`) kèm `SHA256SUMS.txt` và `sbom.spdx.json`.
+
+## Giao diện thực tế (Windows 11 x64)
+
+![Voice Studio — Dark Studio Mode (Tab Giọng nói & DSP Rack)](docs/images/ui_dark_voice.png)
+
+| Giao diện Sáng (Light Studio Mode) | Karaoke, Đồng bộ LRC & Chỉnh cao độ (Singing Mode) |
+|---|---|
+| ![Voice Studio — Light Mode](docs/images/ui_light_voice.png) | ![Voice Studio — Karaoke & Pitch Correction](docs/images/ui_dark_karaoke.png) |
+
+---
 
 ## Giá trị cốt lõi & Điểm khác biệt
 Voice Studio là phòng thu giọng nói thời gian thực nhỏ gọn dành cho người gọi Discord/Google Meet, học sinh sinh viên, gamer và người hát Karaoke tại nhà:
@@ -80,5 +98,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\benchmark.ps1
 
 ## Danh mục tài liệu
 - Đặc tả & Thiết kế: `docs/01_PRODUCT.md` → `docs/12_MVP_REFINEMENT.md`, `docs/adr/`
-- Hướng dẫn người dùng cuối: `docs/QUICKSTART_VI.md`, `THIRD_PARTY_NOTICES.md`
+- Hướng dẫn người dùng & chủ dự án: `docs/QUICKSTART_VI.md`, `docs/OWNER_ACTION_GUIDE_VI.md`, `THIRD_PARTY_NOTICES.md`, `LICENSE`
 - Quản lý & Bàn giao: `planning/BACKLOG.csv`, `planning/TRACEABILITY.csv`, `planning/ACCEPTANCE_CHECKLIST.md`, `planning/M0_HANDOFF_REPORT.md`, `planning/M5_MVP_HANDOFF_REPORT.md`

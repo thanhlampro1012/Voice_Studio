@@ -19,7 +19,10 @@ public sealed record AudioDeviceInfo(
     AudioFormatInfo? NativeFormat,
     bool IsLikelyVirtualCable = false,
     bool IsLikelySpeaker = false,
-    bool IsLikelyBluetooth = false);
+    bool IsLikelyBluetooth = false)
+{
+    public override string ToString() => FriendlyName;
+}
 
 public sealed record MeterSnapshot(
     float InputPeakDbfs,

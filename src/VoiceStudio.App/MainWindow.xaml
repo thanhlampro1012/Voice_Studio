@@ -488,13 +488,9 @@
                             CornerRadius="8"
                             Padding="14">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
+                            <StackPanel Margin="0,0,10,0">
                                 <DockPanel Margin="0,0,0,10">
-                                    <TextBlock Text="{Binding Strings.SectionDspControls}"
-                                               FontSize="14.5"
-                                               FontWeight="Bold"
-                                               VerticalAlignment="Center"/>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
                                         <ToggleButton Content="{Binding Strings.LblBypass}"
                                                       IsChecked="{Binding Bypass, Mode=TwoWay}"
                                                       Style="{StaticResource StudioToggleButtonStyle}"
@@ -504,6 +500,11 @@
                                                 Command="{Binding ResetAllDspCommand}"
                                                 Style="{StaticResource StudioButtonStyle}"/>
                                     </StackPanel>
+                                    <TextBlock Text="{Binding Strings.SectionDspControls}"
+                                               FontSize="14.5"
+                                               FontWeight="Bold"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"/>
                                 </DockPanel>
 
                                 <!-- Gain & Pitch -->
@@ -516,18 +517,18 @@
 
                                     <StackPanel Grid.Column="0">
                                         <DockPanel Margin="0,0,0,2">
-                                            <TextBlock Text="{Binding Strings.LblInputGain}" FontWeight="SemiBold"/>
                                             <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetGainCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="6,0,0,0"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding InputGainDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding InputGainDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Strings.LblInputGain}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <Slider Minimum="-24" Maximum="12" TickFrequency="0.5" Value="{Binding InputGainDb, Mode=TwoWay}" AutomationProperties.Name="Input Gain dB"/>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2">
                                         <DockPanel Margin="0,0,0,2">
-                                            <TextBlock Text="{Binding Strings.LblPitchShift}" FontWeight="SemiBold"/>
                                             <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetPitchCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="6,0,0,0"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PitchSemitones, StringFormat={}{0:+0.0;-0.0;0.0} st}" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PitchSemitones, StringFormat={}{0:+0.0;-0.0;0.0} st}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Strings.LblPitchShift}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <Slider Minimum="-12" Maximum="12" TickFrequency="0.5" Value="{Binding PitchSemitones, Mode=TwoWay}" AutomationProperties.Name="Pitch Semitones"/>
                                     </StackPanel>
@@ -543,17 +544,19 @@
 
                                     <StackPanel Grid.Column="0">
                                         <DockPanel Margin="0,0,0,2">
-                                            <CheckBox Content="{Binding Strings.LblNoiseGate}" IsChecked="{Binding GateEnabled, Mode=TwoWay}" FontWeight="SemiBold"/>
                                             <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetGateCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="6,0,0,0"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding GateThresholdDb, StringFormat={}{0:0} dB}" VerticalAlignment="Center" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding GateThresholdDb, StringFormat={}{0:0} dB}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <CheckBox IsChecked="{Binding GateEnabled, Mode=TwoWay}" FontWeight="SemiBold">
+                                                <TextBlock Text="{Binding Strings.LblNoiseGate}" TextTrimming="CharacterEllipsis"/>
+                                            </CheckBox>
                                         </DockPanel>
                                         <Slider Minimum="-80" Maximum="-20" Value="{Binding GateThresholdDb, Mode=TwoWay}" IsEnabled="{Binding GateEnabled}" AutomationProperties.Name="Noise Gate Threshold dB"/>
-                                        <CheckBox Content="{Binding Strings.LblDeEsser}"
-                                                  IsChecked="{Binding DeEsserEnabled, Mode=TwoWay}"
-                                                  Margin="0,4,0,0"/>
-                                        <CheckBox Content="{Binding Strings.ChkAutoFormant}"
-                                                  IsChecked="{Binding AutoFormantKeep, Mode=TwoWay}"
-                                                  Margin="0,2,0,0"/>
+                                        <CheckBox IsChecked="{Binding DeEsserEnabled, Mode=TwoWay}" Margin="0,4,0,0">
+                                            <TextBlock Text="{Binding Strings.LblDeEsser}" TextWrapping="Wrap"/>
+                                        </CheckBox>
+                                        <CheckBox IsChecked="{Binding AutoFormantKeep, Mode=TwoWay}" Margin="0,2,0,0">
+                                            <TextBlock Text="{Binding Strings.ChkAutoFormant}" TextWrapping="Wrap"/>
+                                        </CheckBox>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="2">
@@ -564,9 +567,9 @@
                                                   Margin="0,0,0,6"
                                                   AutomationProperties.Name="{Binding Strings.LblCharacterMode}"/>
                                         <DockPanel Margin="0,0,0,2">
-                                            <TextBlock Text="{Binding Strings.LblTimbreTilt}" FontWeight="SemiBold"/>
                                             <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetTimbreCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="6,0,0,0"/>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TimbreTiltDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding TimbreTiltDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTealBrush}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Strings.LblTimbreTilt}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <Slider Minimum="-6" Maximum="6" TickFrequency="0.5" Value="{Binding TimbreTiltDb, Mode=TwoWay}" AutomationProperties.Name="Vocal Timbre Tilt dB"/>
                                     </StackPanel>
@@ -581,8 +584,8 @@
                                         Margin="0,0,0,10">
                                     <StackPanel>
                                         <DockPanel Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding Strings.SectionEq}" FontWeight="Bold"/>
-                                            <Button DockPanel.Dock="Right" Content="Reset EQ" Command="{Binding ResetEqCommand}" Style="{StaticResource StudioMiniResetButtonStyle}"/>
+                                            <Button DockPanel.Dock="Right" Content="Reset EQ" Command="{Binding ResetEqCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="8,0,0,0"/>
+                                            <TextBlock Text="{Binding Strings.SectionEq}" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                         </DockPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -593,15 +596,15 @@
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <DockPanel><TextBlock Text="{Binding Strings.LblEqLow}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EqLowDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EqLowDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEqLow}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                                 <Slider Minimum="-12" Maximum="12" Value="{Binding EqLowDb, Mode=TwoWay}" AutomationProperties.Name="EQ Low dB"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="2">
-                                                <DockPanel><TextBlock Text="{Binding Strings.LblEqMid}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EqMidDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EqMidDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEqMid}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                                 <Slider Minimum="-12" Maximum="12" Value="{Binding EqMidDb, Mode=TwoWay}" AutomationProperties.Name="EQ Mid dB"/>
                                             </StackPanel>
                                             <StackPanel Grid.Column="4">
-                                                <DockPanel><TextBlock Text="{Binding Strings.LblEqHigh}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EqHighDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                                <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EqHighDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEqHigh}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                                 <Slider Minimum="-12" Maximum="12" Value="{Binding EqHighDb, Mode=TwoWay}" AutomationProperties.Name="EQ High dB"/>
                                             </StackPanel>
                                         </Grid>
@@ -624,12 +627,12 @@
                                             Padding="10">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,4">
-                                                <TextBlock Text="{Binding Strings.SectionCompressor}" FontWeight="Bold"/>
-                                                <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetCompCommand}" Style="{StaticResource StudioMiniResetButtonStyle}"/>
+                                                <Button DockPanel.Dock="Right" Content="Reset" Command="{Binding ResetCompCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="6,0,0,0"/>
+                                                <TextBlock Text="{Binding Strings.SectionCompressor}" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblCompThreshold}"/><TextBlock DockPanel.Dock="Right" Text="{Binding CompressorThresholdDb, StringFormat={}{0:0} dB}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding CompressorThresholdDb, StringFormat={}{0:0} dB}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblCompThreshold}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="-40" Maximum="0" Value="{Binding CompressorThresholdDb, Mode=TwoWay}" Margin="0,0,0,4" AutomationProperties.Name="Compressor Threshold dB"/>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblCompRatio}"/><TextBlock DockPanel.Dock="Right" Text="{Binding CompressorRatio, StringFormat={}{0:0.0}:1}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding CompressorRatio, StringFormat={}{0:0.0}:1}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblCompRatio}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="1" Maximum="8" Value="{Binding CompressorRatio, Mode=TwoWay}" AutomationProperties.Name="Compressor Ratio"/>
                                         </StackPanel>
                                     </Border>
@@ -642,19 +645,19 @@
                                             Padding="10">
                                         <StackPanel>
                                             <DockPanel Margin="0,0,0,4">
-                                                <TextBlock Text="{Binding Strings.SectionSpaceFx}" FontWeight="Bold"/>
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,0,0">
                                                     <Button Content="Echo 0" Command="{Binding ResetEchoCommand}" Style="{StaticResource StudioMiniResetButtonStyle}" Margin="0,0,4,0"/>
                                                     <Button Content="Rev 0" Command="{Binding ResetReverbCommand}" Style="{StaticResource StudioMiniResetButtonStyle}"/>
                                                 </StackPanel>
+                                                <TextBlock Text="{Binding Strings.SectionSpaceFx}" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblEchoWet}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EchoWet, StringFormat={}{0:P0}}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EchoWet, StringFormat={}{0:P0}}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEchoWet}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="0" Maximum="0.5" Value="{Binding EchoWet, Mode=TwoWay}" Margin="0,0,0,3" AutomationProperties.Name="Echo Mix"/>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblEchoDelay}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EchoDelayMs, StringFormat={}{0:0} ms}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EchoDelayMs, StringFormat={}{0:0} ms}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEchoDelay}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="50" Maximum="500" Value="{Binding EchoDelayMs, Mode=TwoWay}" Margin="0,0,0,3" AutomationProperties.Name="Echo Delay ms"/>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblEchoFeedback}"/><TextBlock DockPanel.Dock="Right" Text="{Binding EchoFeedback, StringFormat={}{0:P0}}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding EchoFeedback, StringFormat={}{0:P0}}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblEchoFeedback}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="0" Maximum="0.55" Value="{Binding EchoFeedback, Mode=TwoWay}" Margin="0,0,0,3" AutomationProperties.Name="Echo Feedback"/>
-                                            <DockPanel><TextBlock Text="{Binding Strings.LblReverbWet}"/><TextBlock DockPanel.Dock="Right" Text="{Binding ReverbWet, StringFormat={}{0:P0}}" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/></DockPanel>
+                                            <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding ReverbWet, StringFormat={}{0:P0}}" Margin="6,0,0,0" TextAlignment="Right" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Strings.LblReverbWet}" TextTrimming="CharacterEllipsis"/></DockPanel>
                                             <Slider Minimum="0" Maximum="0.5" Value="{Binding ReverbWet, Mode=TwoWay}" AutomationProperties.Name="Reverb Mix"/>
                                         </StackPanel>
                                     </Border>

@@ -208,7 +208,13 @@
                                                   ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                                   Margin="10,4,28,4"
                                                   VerticalAlignment="Center"
-                                                  HorizontalAlignment="Left"/>
+                                                  HorizontalAlignment="Stretch">
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
 
                                 <Popup x:Name="PART_Popup"
                                        Placement="Bottom"
