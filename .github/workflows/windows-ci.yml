@@ -35,11 +35,12 @@ jobs:
         shell: pwsh
         run: ./scripts/package.ps1
 
-      - name: Upload M0 Build Artifacts
+      - name: Upload Release Candidate Artifacts & SBOM
         uses: actions/upload-artifact@v4
         with:
           name: voicestudio-win-x64-artifacts
           retention-days: 7
           path: |
             artifacts/release/*.zip
+            artifacts/release/sbom.spdx.json
             artifacts/release/SHA256SUMS.txt

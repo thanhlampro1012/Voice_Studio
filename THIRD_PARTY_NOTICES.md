@@ -1,6 +1,6 @@
 # Third-Party Notices — Voice Studio
 
-Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`win-x64`). Below is the verified dependency and license inventory as of M0 (`0.1.0-m0`).
+Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`win-x64`). Below is the verified dependency, asset, and license inventory synchronized with `sbom.spdx.json` (`0.9.8-rc.3`).
 
 ## Production Runtime Dependencies
 
@@ -8,7 +8,15 @@ Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`w
 |---|---|---|---|
 | `NAudio.Wasapi` | `3.3.0` | MIT | https://github.com/naudio/NAudio (direct NuGet pin) |
 | `NAudio.Core` | `3.3.0` | MIT | Transitive dependency of `NAudio.Wasapi` |
+| `System.Numerics.Tensors` | `9.0.0` | MIT | Transitive dependency of `NAudio.Core` |
 | `.NET 10 Runtime & WPF` | `10.0.16` (bundled in Standalone ZIP; OS-installed in Lite ZIP) | MIT | https://dotnet.microsoft.com/ |
+
+## First-Party Synthesized Assets (Shipped in Release ZIPs)
+
+| Asset | Provenance | License | Notes |
+|---|---|---|---|
+| `assets/sounds/{chime,clap,beep}.wav` | `SoundboardSynthesizer.cs` + `assets/sounds/PROVENANCE.md` | CC0-1.0 | 100% mathematically synthesized original clips |
+| `assets/icons/voicestudio.ico` | `assets/icons/PROVENANCE.md` | CC0-1.0 | 100% procedural multi-size studio microphone icon |
 
 ## Development & Test-Only Dependencies (Not Shipped in Release ZIPs)
 

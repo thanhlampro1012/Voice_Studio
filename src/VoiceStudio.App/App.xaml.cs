@@ -31,6 +31,7 @@ public partial class App : Application
 
     private MenuItem? _trayOpenItem;
     private MenuItem? _trayLiveItem;
+    private MenuItem? _trayRecordItem;
     private MenuItem? _trayMuteItem;
     private MenuItem? _trayExitItem;
 
@@ -43,6 +44,10 @@ public partial class App : Application
         _instanceGuard = new SingleInstanceGuard();
         if (!_instanceGuard.TryAcquire())
         {
+            if (!smokeExit)
+            {
+                SingleInstanceGuard.TrySignalExistingInstance();
+            }
             Shutdown(0);
             return;
         }
@@ -101,8 +106,25 @@ public partial class App : Application
         if (!smokeExit)
         {
             InitializeSystemTray(window, _viewModel);
-            _audioSession.StateChanged += (_, _) =>
-                Dispatcher.BeginInvoke(() => _trayManager?.UpdateState(_audioSession.State, _recorder.State, _audioSession.MasterMute));
+            _instanceGuard.SecondInstanceSignaled += (_, _) =>
+                Dispatcher.BeginInvoke(window.RestoreFromTray);
+
+            void SyncTrayIcon() =>
+                Dispatcher.BeginInvoke(() =>
+                    _trayManager?.UpdateState(_audioSession.State, _recorder.State, _audioSession.MasterMute));
+
+            _audioSession.StateChanged += (_, _) => SyncTrayIcon();
+            _viewModel.PropertyChanged += (_, args) =>
+            {
+                if (string.IsNullOrEmpty(args.PropertyName) ||
+                    args.PropertyName is nameof(MainViewModel.EngineState)
+                        or nameof(MainViewModel.IsLive)
+                        or nameof(MainViewModel.IsRecording)
+                        or nameof(MainViewModel.MasterMute))
+                {
+                    SyncTrayIcon();
+                }
+            };
         }
 
         _logger.Info($"Voice Studio started in OFF state (smokeExit={smokeExit}, theme={loadOutcome.Settings.Theme}, lang={loadOutcome.Settings.Language}).");
@@ -159,6 +181,9 @@ public partial class App : Application
         _trayLiveItem = new MenuItem();
         _trayLiveItem.Click += (_, _) => _ = vm.ToggleLiveAsync();
 
+        _trayRecordItem = new MenuItem();
+        _trayRecordItem.Click += (_, _) => _ = vm.ToggleRecordingAsync();
+
         _trayMuteItem = new MenuItem();
         _trayMuteItem.Click += (_, _) => vm.MasterMute = !vm.MasterMute;
 
@@ -170,6 +195,7 @@ public partial class App : Application
         menu.Items.Add(_trayOpenItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(_trayLiveItem);
+        menu.Items.Add(_trayRecordItem);
         menu.Items.Add(_trayMuteItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(_trayExitItem);
@@ -183,6 +209,7 @@ public partial class App : Application
     {
         if (_trayOpenItem is not null) _trayOpenItem.Header = vm.Strings.TrayOpen;
         if (_trayLiveItem is not null) _trayLiveItem.Header = vm.Strings.TrayToggleLive;
+        if (_trayRecordItem is not null) _trayRecordItem.Header = vm.Strings.TrayToggleRecord;
         if (_trayMuteItem is not null) _trayMuteItem.Header = vm.Strings.TrayToggleMute;
         if (_trayExitItem is not null) _trayExitItem.Header = vm.Strings.TrayExit;
     }

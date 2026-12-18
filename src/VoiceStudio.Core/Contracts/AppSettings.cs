@@ -85,6 +85,12 @@ public sealed class VoiceSettings
     [JsonPropertyName("deEsserEnabled")]
     public bool DeEsserEnabled { get; set; } = true;
 
+    [JsonPropertyName("autoFormantKeep")]
+    public bool AutoFormantKeep { get; set; } = true;
+
+    [JsonPropertyName("timbreTiltDb")]
+    public double TimbreTiltDb { get; set; }
+
     [JsonPropertyName("correction")]
     public PitchCorrectionSettings Correction { get; set; } = new();
 
@@ -105,6 +111,8 @@ public sealed class VoiceSettings
         ReverbWet = ReverbWet,
         CharacterMode = CharacterMode,
         DeEsserEnabled = DeEsserEnabled,
+        AutoFormantKeep = AutoFormantKeep,
+        TimbreTiltDb = TimbreTiltDb,
         Correction = Correction?.Clone() ?? new PitchCorrectionSettings()
     };
 }
@@ -171,6 +179,9 @@ public sealed class AppSettings
 
     [JsonPropertyName("hotkey")]
     public HotkeyBinding? Hotkey { get; set; }
+
+    [JsonPropertyName("muteHotkey")]
+    public HotkeyBinding? MuteHotkey { get; set; }
 
     [JsonPropertyName("quality")]
     public string Quality { get; set; } = "balanced";

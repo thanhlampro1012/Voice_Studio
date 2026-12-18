@@ -91,6 +91,8 @@ public sealed class AppStrings : ObservableObject
     public string LblPitchShift => _isEn ? "Voice Pitch (±12 semitones):" : "Cao độ giọng (Pitch ±12 st):";
     public string LblNoiseGate => _isEn ? "Noise Gate (Background suppressor)" : "Cổng lọc ồn nền (Noise Gate)";
     public string LblDeEsser => _isEn ? "Dynamic De-Esser (Tame harsh 'S' on cheap mics)" : "Khử chói âm gió (De-Esser cho mic phổ thông)";
+    public string ChkAutoFormant => _isEn ? "Auto Formant Keep (Anti-Chipmunk pitch)" : "Giữ âm sắc tự nhiên khi đổi Pitch (Chống giọng chuột)";
+    public string LblTimbreTilt => _isEn ? "Vocal Timbre (-6 Warm ↔ +6 Bright):" : "Âm sắc Timbre (-6 Ấm dày ↔ +6 Sáng rõ):";
     public string LblCharacterMode => _isEn ? "Voice Character Mode:" : "Âm sắc đặc biệt (Character Mode):";
     public string SectionEq => _isEn ? "3-Band Studio Equalizer (EQ)" : "Bộ cân bằng âm sắc 3 dải (3-Band Studio EQ)";
     public string LblEqLow => _isEn ? "Low (140 Hz)" : "Trầm (Low 140Hz)";
@@ -102,6 +104,7 @@ public sealed class AppStrings : ObservableObject
     public string SectionSpaceFx => _isEn ? "Spatial Effects (Echo & Reverb)" : "Vang không gian (Echo & Reverb)";
     public string LblEchoWet => _isEn ? "Echo Mix (0–50%):" : "Độ trộn Echo (0–50%):";
     public string LblEchoDelay => _isEn ? "Echo Delay (50–500 ms):" : "Độ trễ Echo (50–500 ms):";
+    public string LblEchoFeedback => _isEn ? "Echo Feedback (0–55%):" : "Độ lặp Echo Feedback (0–55%):";
     public string LblReverbWet => _isEn ? "Studio Reverb (0–50%):" : "Độ vang Reverb (0–50%):";
 
     // Tab 2: Karaoke / Singing
@@ -110,6 +113,7 @@ public sealed class AppStrings : ObservableObject
         : "Nhạc nền Karaoke nội bộ (WAV / MP3 — Hỗ trợ kéo thả tệp)";
     public string BtnPickTrack => _isEn ? "Open Track (.wav/.mp3)..." : "Chọn Nhạc nền (.wav/.mp3)...";
     public string BtnPickLrc => _isEn ? "Load Lyrics (.lrc)..." : "Nạp Lời (.lrc)...";
+    public string BtnLoadPracticeTrack => _isEn ? "🎹 C Major Practice + LRC" : "🎹 Nhạc luyện thanh C Major + LRC";
     public string BtnStopTrack => _isEn ? "⏹ Stop" : "⏹ Dừng";
     public string LblBackingVolume => _isEn ? "Backing Track Volume:" : "Âm lượng Nhạc nền:";
     public string ChkBackingToCable => _isEn
@@ -159,6 +163,7 @@ public sealed class AppStrings : ObservableObject
         : "Phát hiện bản thu chưa hoàn tất (.wav.partial) từ phiên bị gián đoạn:";
     public string BtnRecoverWav => _isEn ? "Recover WAV" : "Khôi phục WAV";
     public string BtnPlayStopRec => _isEn ? "▶ Play / Stop" : "▶ Nghe / Dừng";
+    public string BtnRevealRecFile => _isEn ? "Reveal" : "Mở tệp";
     public string EmptyRecordingsHint => _isEn
         ? "No recordings yet. Click 'Start Live' then 'Record WAV' to save crystal-clear 48 kHz audio."
         : "Chưa có bản thu nào. Hãy bấm 'Bắt đầu Live' rồi bấm 'Ghi âm WAV' để lưu bản thu 48 kHz.";
@@ -179,6 +184,7 @@ public sealed class AppStrings : ObservableObject
     public string LblLanguage => _isEn ? "Language:" : "Ngôn ngữ (Language):";
     public string LblMonitorVolume => _isEn ? "Headphone Monitor Volume:" : "Âm lượng Nghe thử Tai nghe (Monitor Volume):";
     public string LblGlobalHotkey => _isEn ? "Global Start / Stop Live Hotkey:" : "Phím tắt toàn cục Bắt đầu / Dừng Live:";
+    public string LblGlobalMuteHotkey => _isEn ? "Global Master Mute Hotkey (In-Game):" : "Phím tắt toàn cục Tắt tiếng tổng (Khi chơi game):";
     public string ChkMinimizeTray => _isEn
         ? "Minimize to System Tray when closing main window"
         : "Thu nhỏ xuống khay hệ thống (System Tray) khi bấm đóng cửa sổ";
@@ -199,6 +205,7 @@ public sealed class AppStrings : ObservableObject
     // Tray Menu
     public string TrayOpen => _isEn ? "Open Voice Studio" : "Mở Voice Studio";
     public string TrayToggleLive => _isEn ? "Start / Stop Live" : "Bắt đầu / Dừng Live";
+    public string TrayToggleRecord => _isEn ? "Start / Stop WAV Recording" : "Bắt đầu / Dừng Ghi âm WAV";
     public string TrayToggleMute => _isEn ? "Toggle Master Mute" : "Tắt / Bật tiếng tổng";
     public string TrayExit => _isEn ? "Quit Voice Studio" : "Thoát hẳn ứng dụng";
 }

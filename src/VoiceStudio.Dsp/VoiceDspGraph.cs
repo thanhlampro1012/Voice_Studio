@@ -42,6 +42,8 @@ public sealed class VoiceDspGraph : IDspGraph
     private float[] _stageBufB = new float[4096];
 
     private BiquadFilter _hpf80;
+    private BiquadFilter _formantLowShelf;
+    private BiquadFilter _formantHighShelf;
     private BiquadFilter _eqLow;
     private BiquadFilter _eqMid;
     private BiquadFilter _eqHigh;
@@ -135,6 +137,23 @@ public sealed class VoiceDspGraph : IDspGraph
         _radioHpf.SetHighPass(SampleRate, 320.0, 0.8);
         _radioLpf.SetLowPass(SampleRate, 3200.0, 0.8);
 
+        // Zero-latency Anti-Chipmunk Formant & Timbre Tilt Compensator (0.0 ms latency, 0 B alloc)
+        var userTiltDb = double.IsFinite(settings.TimbreTiltDb) ? Math.Clamp(settings.TimbreTiltDb, -6.0, 6.0) : 0.0;
+        var autoFormantTiltDb = settings.AutoFormantKeep
+            ? Math.Clamp(-_manualPitchSemitones * 0.45, -4.5, 4.5)
+            : 0.0;
+        var netTiltDb = Math.Clamp(userTiltDb + autoFormantTiltDb, -8.5, 8.5);
+        if (Math.Abs(netTiltDb) < 0.02)
+        {
+            _formantLowShelf.SetBypass();
+            _formantHighShelf.SetBypass();
+        }
+        else
+        {
+            _formantLowShelf.SetLowShelf(SampleRate, 350.0, -netTiltDb * 0.85);
+            _formantHighShelf.SetHighShelf(SampleRate, 2500.0, netTiltDb);
+        }
+
         _eqLow.SetLowShelf(SampleRate, 140.0, settings.EqLowDb);
         _eqMid.SetPeakingEq(SampleRate, 1200.0, 0.85, settings.EqMidDb);
         _eqHigh.SetHighShelf(SampleRate, 4200.0, settings.EqHighDb);
@@ -203,6 +222,8 @@ public sealed class VoiceDspGraph : IDspGraph
         for (var i = 0; i < count; i++)
         {
             var s = wet[i];
+            s = _formantLowShelf.Process(s);
+            s = _formantHighShelf.Process(s);
 
             if (_specialMode == SpecialVoiceMode.Robot)
             {
@@ -263,6 +284,8 @@ public sealed class VoiceDspGraph : IDspGraph
         Array.Clear(_dryAlignmentRing);
         _dryWritePos = 0;
         _hpf80.ResetState();
+        _formantLowShelf.ResetState();
+        _formantHighShelf.ResetState();
         _eqLow.ResetState();
         _eqMid.ResetState();
         _eqHigh.ResetState();

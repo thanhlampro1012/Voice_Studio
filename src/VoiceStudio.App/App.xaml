@@ -9,6 +9,8 @@
             <views:InverseBoolConverter x:Key="InverseBool"/>
             <views:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
             <views:HealthSeverityToBrushConverter x:Key="SeverityToBrush"/>
+            <views:StatusToneToBrushConverter x:Key="StatusToneToBrush"/>
+            <views:ReduceMotionToPopupAnimationConverter x:Key="ReduceMotionPopupAnim"/>
 
             <!-- Default Dark Studio Tokens (docs/02_UX.md: #15171A, #202328, #E9EDF0, #46B9A8) -->
             <SolidColorBrush x:Key="BgPrimaryBrush" Color="#15171A"/>
@@ -213,7 +215,7 @@
                                        IsOpen="{TemplateBinding IsDropDownOpen}"
                                        AllowsTransparency="True"
                                        Focusable="False"
-                                       PopupAnimation="Fade">
+                                       PopupAnimation="{Binding DataContext.ReduceMotion, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource ReduceMotionPopupAnim}, FallbackValue=Fade}">
                                     <Border MinWidth="{TemplateBinding ActualWidth}"
                                             MaxHeight="280"
                                             Margin="0,2,0,0"

@@ -99,6 +99,58 @@ public sealed class KaraokeAndQuickCheckTests : IDisposable
         Assert.True(sm.TryBeginStart(out _));
     }
 
+    [Fact]
+    public void QuickCheckController_ReprocessWetBuffer_UpdatesWetInRamImmediatelyWithoutAlteringDry()
+    {
+        var sm = new SessionStateMachine();
+        using var fakeDevices = new TestDeviceService();
+        using var qc = new QuickCheckController(sm, fakeDevices, () => new SimpleGainTestDsp());
+
+        var synthetic = new float[24000];
+        for (var i = 0; i < synthetic.Length; i++)
+        {
+            synthetic[i] = 0.20f * MathF.Sin(2f * MathF.PI * 220f * i / 48000f);
+        }
+
+        Assert.True(qc.LoadSyntheticSampleForTest(synthetic, new VoiceSettings { InputGainDb = 0.0 }));
+        var initialDrySample = qc.PeekDrySamplesForTest()[120];
+        var initialWetSample = qc.PeekWetSamplesForTest()[120];
+        Assert.Equal(initialDrySample, initialWetSample, precision: 4);
+
+        // User tweaks InputGainDb to +6 dB after mic is already closed -> Wet updates in RAM, Dry stays untouched!
+        var updated = AppSettings.CreateDefault();
+        updated.Voice.InputGainDb = 6.0;
+        Assert.True(qc.ReprocessWetBuffer(updated));
+
+        Assert.Equal(initialDrySample, qc.PeekDrySamplesForTest()[120], precision: 5);
+        Assert.True(MathF.Abs(qc.PeekWetSamplesForTest()[120]) > MathF.Abs(initialWetSample) * 1.8f);
+    }
+
+    [Fact]
+    public async Task KaraokeBackingEngine_TryLoadSynthesizedTrack_StreamsAndSeeksCMajorPracticeInRam()
+    {
+        var bundle = VoiceStudio.Core.Karaoke.VocalPracticeTrackSynthesizer.CreateCMajorPracticeBundle();
+        using var engine = new KaraokeBackingEngine();
+
+        Assert.True(engine.TryLoadSynthesizedTrack("C Major Practice", bundle.Samples48kMono, out var err));
+        Assert.True(string.IsNullOrEmpty(err));
+        Assert.True(engine.IsLoaded);
+        Assert.InRange(engine.TotalDuration.TotalSeconds, 15.9, 16.1);
+
+        engine.Play();
+        await Task.Delay(70);
+
+        var buf = new float[1024];
+        var read = engine.ReadMono48k(buf);
+        Assert.Equal(1024, read);
+        Assert.Contains(buf, x => MathF.Abs(x) > 0.02f);
+
+        engine.Seek(TimeSpan.FromSeconds(8.5));
+        Assert.InRange(engine.CurrentPosition.TotalSeconds, 8.4, 8.7);
+        engine.Unload();
+        Assert.False(engine.IsLoaded);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

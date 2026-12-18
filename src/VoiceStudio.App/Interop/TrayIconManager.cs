@@ -28,6 +28,8 @@ public sealed class TrayIconManager : IDisposable
     private HwndSource? _messageWindow;
     private IntPtr _currentIconHandle;
     private ContextMenu? _contextMenu;
+    private uint _wmTaskbarCreated;
+    private string _lastTooltip = "Voice Studio — OFF";
     private bool _added;
     private bool _disposed;
 
@@ -41,6 +43,7 @@ public sealed class TrayIconManager : IDisposable
         }
 
         _contextMenu = contextMenu;
+        _wmTaskbarCreated = RegisterWindowMessageW("TaskbarCreated");
         var parameters = new HwndSourceParameters("VoiceStudioTrayMessageWindow")
         {
             Width = 0,
@@ -97,6 +100,7 @@ public sealed class TrayIconManager : IDisposable
         var nextIcon = CreateStatusIconHandle(argbColor);
         var oldIcon = _currentIconHandle;
         _currentIconHandle = nextIcon;
+        _lastTooltip = statusTip;
 
         var data = CreateNotifyData(NifIcon | NifTip, statusTip);
         Shell_NotifyIconW(NimModify, ref data);
@@ -141,6 +145,12 @@ public sealed class TrayIconManager : IDisposable
                     _contextMenu.IsOpen = true;
                 }
             }
+        }
+        else if (_wmTaskbarCreated != 0 && (uint)msg == _wmTaskbarCreated && _added && !_disposed)
+        {
+            // Automatically restore tray icon if Windows explorer.exe restarts
+            var data = CreateNotifyData(NifMessage | NifIcon | NifTip, _lastTooltip);
+            Shell_NotifyIconW(NimAdd, ref data);
         }
         return IntPtr.Zero;
     }
@@ -283,6 +293,9 @@ public sealed class TrayIconManager : IDisposable
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool Shell_NotifyIconW(uint dwMessage, ref NotifyIconDataW lpData);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

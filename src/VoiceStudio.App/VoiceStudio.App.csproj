@@ -9,7 +9,13 @@
     <PublishAot>false</PublishAot>
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\icons\voicestudio.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\icons\voicestudio.ico">
+      <Link>Assets\voicestudio.ico</Link>
+    </Resource>
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\VoiceStudio.Core\VoiceStudio.Core.csproj" />
     <ProjectReference Include="..\VoiceStudio.Audio\VoiceStudio.Audio.csproj" />

@@ -81,6 +81,7 @@ public static class SettingsValidator
             OnboardingCompleted = input.OnboardingCompleted,
             ReduceMotion = input.ReduceMotion,
             Hotkey = input.Hotkey,
+            MuteHotkey = input.MuteHotkey,
             Quality = NormalizeChoice(input.Quality, "balanced", ["safe", "balanced"], ref clamped),
             InputEndpointId = string.IsNullOrWhiteSpace(input.InputEndpointId) ? null : input.InputEndpointId.Trim(),
             MonitorEndpointId = string.IsNullOrWhiteSpace(input.MonitorEndpointId) ? null : input.MonitorEndpointId.Trim(),
@@ -142,6 +143,9 @@ public static class SettingsValidator
 
         if (!TryClampFinite(voice.ReverbWet, 0.0, 0.5, "reverbWet", out v, ref clamped, out error)) return false;
         voice.ReverbWet = v;
+
+        if (!TryClampFinite(voice.TimbreTiltDb, -6.0, 6.0, "timbreTiltDb", out v, ref clamped, out error)) return false;
+        voice.TimbreTiltDb = v;
 
         if (string.IsNullOrWhiteSpace(voice.CharacterMode))
         {

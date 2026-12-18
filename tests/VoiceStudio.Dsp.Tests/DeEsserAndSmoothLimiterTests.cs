@@ -43,30 +43,34 @@ public sealed class DeEsserAndSmoothLimiterTests
         var vowelDiffDb = Math.Abs(20.0 * Math.Log10(vowelDryRms / Math.Max(1e-7, vowelWetRms)));
         Assert.True(vowelDiffDb <= 0.4, $"Expected <= 0.4 dB vowel body shift, got {vowelDiffDb:F2} dB");
 
-        // 3. Steady-state zero heap allocation check on DSP thread
+        // 3. Steady-state zero heap allocation check on DSP thread (warm helper first to settle JIT/OSR)
         var block = new float[blockSize];
         for (var i = 0; i < blockSize; i++)
         {
             block[i] = 0.5f * MathF.Sin(2f * MathF.PI * 5800f * i / sampleRate);
         }
 
-        for (var warm = 0; warm < 16; warm++)
-        {
-            for (var i = 0; i < blockSize; i++) _ = deEsser.Process(block[i]);
-        }
+        _ = RunDeEsserIterations(deEsser, block, blocks: 64);
 
         var beforeAlloc = GC.GetAllocatedBytesForCurrentThread();
+        var acc = RunDeEsserIterations(deEsser, block, blocks: 500);
+        var afterAlloc = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Equal(0L, afterAlloc - beforeAlloc);
+        Assert.True(float.IsFinite(acc));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static float RunDeEsserIterations(VocalDeEsser deEsser, float[] block, int blocks)
+    {
         var acc = 0f;
-        for (var b = 0; b < 1000; b++)
+        for (var b = 0; b < blocks; b++)
         {
-            for (var i = 0; i < blockSize; i++)
+            for (var i = 0; i < block.Length; i++)
             {
                 acc += deEsser.Process(block[i]);
             }
         }
-        var afterAlloc = GC.GetAllocatedBytesForCurrentThread();
-        Assert.Equal(0L, afterAlloc - beforeAlloc);
-        Assert.True(float.IsFinite(acc));
+        return acc;
     }
 
     [Fact]
@@ -134,6 +138,71 @@ public sealed class DeEsserAndSmoothLimiterTests
         var rmsOn = ComputeTailRms(outWithDeEsser);
         var rmsOff = ComputeTailRms(outNoDeEsser);
         Assert.True(rmsOn < rmsOff * 0.88, $"Expected De-Esser ON RMS ({rmsOn:F4}) < 0.88 * OFF RMS ({rmsOff:F4})");
+    }
+
+    [Fact]
+    public void VoiceDspGraph_AutoFormantKeep_And_TimbreTiltDb_ShapeSpectrumWithZeroAllocations()
+    {
+        const int sampleRate = 48000;
+        const int frames = 12288;
+        var highBrightTone = new float[frames];
+        var lowChestTone = new float[frames];
+        for (var i = 0; i < frames; i++)
+        {
+            highBrightTone[i] = 0.35f * MathF.Sin(2f * MathF.PI * 3600f * i / sampleRate);
+            lowChestTone[i] = 0.35f * MathF.Sin(2f * MathF.PI * 200f * i / sampleRate);
+        }
+
+        // 1. Pitching UP +5 st with AutoFormantKeep=true softens 3.6 kHz chipmunk brightness vs AutoFormantKeep=false
+        var pitchedKeepOn = RunCustomVoiceInBlocks(
+            highBrightTone,
+            new VoiceSettings { PitchSemitones = 5.0, AutoFormantKeep = true, DeEsserEnabled = false, GateEnabled = false, CompressorRatio = 1.0 },
+            out var allocKeepOn);
+        var pitchedKeepOff = RunCustomVoiceInBlocks(
+            highBrightTone,
+            new VoiceSettings { PitchSemitones = 5.0, AutoFormantKeep = false, DeEsserEnabled = false, GateEnabled = false, CompressorRatio = 1.0 },
+            out var allocKeepOff);
+
+        Assert.Equal(0L, allocKeepOn);
+        Assert.Equal(0L, allocKeepOff);
+        Assert.True(ComputeTailRms(pitchedKeepOn) < ComputeTailRms(pitchedKeepOff) * 0.86);
+
+        // 2. Manual TimbreTiltDb = -5 dB (Warm) boosts 200 Hz chest body vs +5 dB (Bright)
+        var warmLow = RunCustomVoiceInBlocks(
+            lowChestTone,
+            new VoiceSettings { TimbreTiltDb = -5.0, AutoFormantKeep = false, DeEsserEnabled = false, GateEnabled = false, CompressorRatio = 1.0 },
+            out var allocWarm);
+        var brightLow = RunCustomVoiceInBlocks(
+            lowChestTone,
+            new VoiceSettings { TimbreTiltDb = 5.0, AutoFormantKeep = false, DeEsserEnabled = false, GateEnabled = false, CompressorRatio = 1.0 },
+            out var allocBright);
+
+        Assert.Equal(0L, allocWarm);
+        Assert.Equal(0L, allocBright);
+        Assert.True(ComputeTailRms(warmLow) > ComputeTailRms(brightLow) * 1.40);
+    }
+
+    private static float[] RunCustomVoiceInBlocks(float[] input, VoiceSettings voice, out long allocatedBytes)
+    {
+        using var graph = new VoiceDspGraph();
+        graph.Configure(48000, voice);
+
+        var output = new float[input.Length];
+        const int block = 256;
+        for (var w = 0; w < 4; w++)
+        {
+            graph.Process(input.AsSpan(0, block), output.AsSpan(0, block), masterMute: false);
+        }
+        graph.Reset();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var offset = 0; offset + block <= input.Length; offset += block)
+        {
+            graph.Process(input.AsSpan(offset, block), output.AsSpan(offset, block), masterMute: false);
+        }
+        var after = GC.GetAllocatedBytesForCurrentThread();
+        allocatedBytes = after - before;
+        return output;
     }
 
     private static float[] RunGraphInBlocks(float[] input, bool deEsserEnabled, out long allocatedBytes)

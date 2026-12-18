@@ -1,4 +1,5 @@
 using System.IO;
+using VoiceStudio.App;
 using VoiceStudio.App.Interop;
 using VoiceStudio.App.ViewModels;
 using VoiceStudio.Audio;
@@ -172,6 +173,82 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         // Null / None disables hotkey cleanly
         Assert.True(GlobalHotkeyManager.ValidateBindingSafety(null, out _, out _, out var nullLabel, out _));
         Assert.Null(nullLabel);
+    }
+
+    [Fact]
+    public async Task SingleInstanceGuard_SecondLaunchSignalsPrimaryInstanceWakeup_AndReleasesCleanly()
+    {
+        var uniqueSuffix = Guid.NewGuid().ToString("N");
+        var mutexName = $@"Local\VoiceStudio_TestMutex_{uniqueSuffix}";
+        var eventName = $@"Local\VoiceStudio_TestActivate_{uniqueSuffix}";
+
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using (var primary = new SingleInstanceGuard())
+        {
+            primary.SecondInstanceSignaled += (_, _) => tcs.TrySetResult(true);
+            Assert.True(primary.TryAcquire(mutexName, eventName));
+            Assert.True(primary.IsPrimaryInstance);
+
+            using var secondary = new SingleInstanceGuard();
+            Assert.False(secondary.TryAcquire(mutexName, eventName));
+            Assert.False(secondary.IsPrimaryInstance);
+
+            Assert.True(SingleInstanceGuard.TrySignalExistingInstance(eventName));
+            var completed = await Task.WhenAny(tcs.Task, Task.Delay(1500));
+            Assert.Same(tcs.Task, completed);
+            Assert.True(await tcs.Task);
+        }
+
+        // After primary disposes, a fresh instance acquires ownership cleanly (SYS-02)
+        using var reopened = new SingleInstanceGuard();
+        Assert.True(reopened.TryAcquire(mutexName, eventName));
+    }
+
+    [Fact]
+    public async Task MainViewModel_PracticeTrack_QuickCheckRetune_StatusTones_AndEscapeOverlayWorkEndToEnd()
+    {
+        using var harness = CreateHarness();
+        var vm = harness.ViewModel;
+
+        Assert.Equal("off", vm.StatusBadgeTone);
+
+        // 1. Load 1-click C Major practice track + LRC & verify bilingual LRC switching
+        vm.LoadPracticeTrackCommand.Execute(null);
+        Assert.True(harness.Karaoke.IsLoaded);
+        Assert.Contains("Đô Trưởng", vm.LrcCurrentLine);
+        vm.Language = "en";
+        vm.PollUiTelemetry();
+        Assert.Contains("C Major", vm.LrcCurrentLine);
+
+        // 2. Open Quick Check, load synthetic sample, tweak DSP -> Wet RAM auto-updates; Escape closes Quick Check
+        vm.OpenQuickCheckCommand.Execute(null);
+        Assert.True(vm.IsQuickCheckOpen);
+        var dryTone = new float[12000];
+        Array.Fill(dryTone, 0.2f);
+        Assert.True(harness.QuickCheck.LoadSyntheticSampleForTest(dryTone, vm.CurrentSettings.Voice));
+        vm.TimbreTiltDb = -4.0;
+        Assert.Contains("RAM", vm.QuickCheckStatusText);
+
+        vm.EscapeOverlayCommand.Execute(null);
+        Assert.False(vm.IsQuickCheckOpen);
+        Assert.False(harness.QuickCheck.HasSampleReady);
+
+        // 3. StatusBadgeTone transitions across Live -> Muted -> Recording
+        await vm.ToggleLiveAsync();
+        Assert.Equal("live", vm.StatusBadgeTone);
+
+        vm.MasterMute = true;
+        Assert.Equal("muted", vm.StatusBadgeTone);
+        vm.MasterMute = false;
+
+        await vm.ToggleRecordingAsync();
+        Assert.Equal("danger", vm.StatusBadgeTone);
+        await vm.ToggleLiveAsync();
+        Assert.Equal("off", vm.StatusBadgeTone);
+
+        // 4. Global Mute Hotkey persists cleanly
+        vm.SelectedMuteHotkeyChoice = vm.MuteHotkeyChoices[1];
+        Assert.Equal("M", vm.CurrentSettings.MuteHotkey?.Key);
     }
 
     public void Dispose()

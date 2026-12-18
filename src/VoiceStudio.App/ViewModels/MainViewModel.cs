@@ -43,7 +43,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private int _selectedTabIndex;
 
     // UI Status & Telemetry
-    private string _statusBadgeText = "OFF — Tắt";
+    private string _statusBadgeText = "○ OFF — Tắt";
+    private string _statusBadgeTone = "off";
     private string _statusBannerMessage = "Sẵn sàng. Microphone đang TẮT — chỉ kích hoạt khi bạn bấm Bắt đầu Live hoặc Nghe thử A/B.";
     private bool _hasErrorBanner;
     private bool _hasSpeakerWarning;
@@ -91,7 +92,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _cableProbeStatusText = string.Empty;
     private bool _isProbingCable;
     private string _hotkeyStatusText = "Phím tắt toàn cục: Đang tắt.";
+    private string _muteHotkeyStatusText = "Phím tắt Tắt tiếng tổng: Đang tắt.";
     private HotkeyChoice? _selectedHotkeyChoice;
+    private HotkeyChoice? _selectedMuteHotkeyChoice;
+    private string _recordingDiskSpaceText = string.Empty;
+    private string _activePreviewBannerText = string.Empty;
+    private bool _isBuiltInPracticeLoaded;
     private bool _disposed;
 
     public MainViewModel(
@@ -141,7 +147,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             new("ctrl_alt_v", "Ctrl + Alt + V", new HotkeyBinding { Modifiers = ["Ctrl", "Alt"], Key = "V" }),
             new("f9", "F9", new HotkeyBinding { Modifiers = [], Key = "F9" })
         ];
-        _selectedHotkeyChoice = MatchHotkeyChoice(_settings.Hotkey);
+        MuteHotkeyChoices =
+        [
+            new("none", "None / Tắt", null),
+            new("ctrl_shift_m", "Ctrl + Shift + M", new HotkeyBinding { Modifiers = ["Ctrl", "Shift"], Key = "M" }),
+            new("ctrl_alt_m", "Ctrl + Alt + M", new HotkeyBinding { Modifiers = ["Ctrl", "Alt"], Key = "M" }),
+            new("f10", "F10", new HotkeyBinding { Modifiers = [], Key = "F10" })
+        ];
+        _selectedHotkeyChoice = MatchHotkeyChoice(HotkeyChoices, _settings.Hotkey);
+        _selectedMuteHotkeyChoice = MatchHotkeyChoice(MuteHotkeyChoices, _settings.MuteHotkey);
 
         // Wire commands
         ToggleLiveCommand = new RelayCommand(_ => _ = ToggleLiveAsync());
@@ -149,6 +163,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ToggleRecordCommand = new RelayCommand(_ => _ = ToggleRecordingAsync());
         ToggleMasterMuteCommand = new RelayCommand(_ => MasterMute = !MasterMute);
         ToggleMicMuteCommand = new RelayCommand(_ => MicMute = !MicMute);
+        ToggleBypassCommand = new RelayCommand(_ => Bypass = !Bypass);
+        EscapeOverlayCommand = new RelayCommand(_ => { if (IsQuickCheckOpen) CloseQuickCheckPanel(); });
         ResetClipCommand = new RelayCommand(_ => ResetClipIndicator());
         RefreshDevicesCommand = new RelayCommand(_ => RefreshDevicesAndHealth());
         DismissOnboardingCommand = new RelayCommand(_ => CompleteAndDismissOnboarding());
@@ -162,6 +178,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ResetAllDspCommand = new RelayCommand(_ => ResetVoiceToCurrentPreset());
         ResetGainCommand = new RelayCommand(_ => InputGainDb = 0.0);
         ResetPitchCommand = new RelayCommand(_ => PitchSemitones = 0.0);
+        ResetTimbreCommand = new RelayCommand(_ => { AutoFormantKeep = true; TimbreTiltDb = 0.0; });
         ResetGateCommand = new RelayCommand(_ => GateThresholdDb = -55.0);
         ResetEqCommand = new RelayCommand(_ => { EqLowDb = 0.0; EqMidDb = 0.0; EqHighDb = 0.0; });
         ResetCompCommand = new RelayCommand(_ => { CompressorThresholdDb = -18.0; CompressorRatio = 2.0; });
@@ -175,6 +192,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         KaraokePlayPauseCommand = new RelayCommand(_ => ToggleKaraokePlayPause());
         KaraokeStopCommand = new RelayCommand(_ => StopKaraoke());
+        LoadPracticeTrackCommand = new RelayCommand(_ => LoadBuiltInPracticeTrack());
 
         OpenQuickCheckCommand = new RelayCommand(_ => OpenQuickCheckPanel());
         CloseQuickCheckCommand = new RelayCommand(_ => CloseQuickCheckPanel());
@@ -198,7 +216,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _quickCheck.StateChanged += (_, _) => DispatchToUi(SyncQuickCheckStatus);
         if (_previewPlayer is not null)
         {
-            _previewPlayer.PlaybackEnded += (_, _) => DispatchToUi(() => OnPropertyChanged(nameof(IsPreviewPlaying)));
+            _previewPlayer.PlaybackEnded += (_, _) => DispatchToUi(() =>
+            {
+                ActivePreviewBannerText = string.Empty;
+                OnPropertyChanged(nameof(IsPreviewPlaying));
+            });
         }
         _karaoke.TrackEnded += (_, _) => DispatchToUi(() =>
         {
@@ -221,6 +243,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public event Action<string>? ThemeRequested;
     public event Action<string>? LanguageChanged;
     public event Action<HotkeyBinding?>? HotkeyChangeRequested;
+    public event Action<HotkeyBinding?>? MuteHotkeyChangeRequested;
 
     public AppStrings Strings { get; }
 
@@ -239,6 +262,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public IReadOnlyList<string> ThemeChoices { get; } = ["dark", "light"];
     public IReadOnlyList<string> LanguageChoices { get; } = ["vi", "en"];
     public IReadOnlyList<HotkeyChoice> HotkeyChoices { get; }
+    public IReadOnlyList<HotkeyChoice> MuteHotkeyChoices { get; }
 
     // Commands
     public RelayCommand ToggleLiveCommand { get; }
@@ -246,6 +270,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ToggleRecordCommand { get; }
     public RelayCommand ToggleMasterMuteCommand { get; }
     public RelayCommand ToggleMicMuteCommand { get; }
+    public RelayCommand ToggleBypassCommand { get; }
+    public RelayCommand EscapeOverlayCommand { get; }
     public RelayCommand ResetClipCommand { get; }
     public RelayCommand RefreshDevicesCommand { get; }
     public RelayCommand DismissOnboardingCommand { get; }
@@ -259,6 +285,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public RelayCommand ResetAllDspCommand { get; }
     public RelayCommand ResetGainCommand { get; }
     public RelayCommand ResetPitchCommand { get; }
+    public RelayCommand ResetTimbreCommand { get; }
     public RelayCommand ResetGateCommand { get; }
     public RelayCommand ResetEqCommand { get; }
     public RelayCommand ResetCompCommand { get; }
@@ -272,6 +299,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public RelayCommand KaraokePlayPauseCommand { get; }
     public RelayCommand KaraokeStopCommand { get; }
+    public RelayCommand LoadPracticeTrackCommand { get; }
 
     public RelayCommand OpenQuickCheckCommand { get; }
     public RelayCommand CloseQuickCheckCommand { get; }
@@ -303,6 +331,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _statusBadgeText;
         private set => SetProperty(ref _statusBadgeText, value);
+    }
+
+    public string StatusBadgeTone
+    {
+        get => _statusBadgeTone;
+        private set => SetProperty(ref _statusBadgeTone, value);
     }
 
     public string StatusBannerMessage
@@ -527,6 +561,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         set { _settings.Voice.DeEsserEnabled = value; OnDspChanged(); }
     }
 
+    public bool AutoFormantKeep
+    {
+        get => _settings.Voice.AutoFormantKeep;
+        set { _settings.Voice.AutoFormantKeep = value; OnDspChanged(); }
+    }
+
+    public double TimbreTiltDb
+    {
+        get => _settings.Voice.TimbreTiltDb;
+        set { _settings.Voice.TimbreTiltDb = Math.Round(Math.Clamp(value, -6.0, 6.0), 1); OnDspChanged(); }
+    }
+
     public double EqLowDb
     {
         get => _settings.Voice.EqLowDb;
@@ -707,6 +753,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public bool HasPartialRecordings => PartialRecordings.Count > 0;
     public bool HasNoRecordings => Recordings.Count == 0;
+    public string RecordingDiskSpaceText { get => _recordingDiskSpaceText; private set => SetProperty(ref _recordingDiskSpaceText, value); }
+    public string ActivePreviewBannerText { get => _activePreviewBannerText; private set => SetProperty(ref _activePreviewBannerText, value); }
+    public bool HasActivePreviewBanner => !string.IsNullOrWhiteSpace(_activePreviewBannerText);
     public string VirtualCableSummary { get => _virtualCableSummary; private set => SetProperty(ref _virtualCableSummary, value); }
     public string CableProbeStatusText { get => _cableProbeStatusText; private set => SetProperty(ref _cableProbeStatusText, value); }
     public bool IsProbingCable { get => _isProbingCable; private set => SetProperty(ref _isProbingCable, value); }
@@ -819,6 +868,29 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _hotkeyStatusText;
         set => SetProperty(ref _hotkeyStatusText, value);
     }
+
+    public HotkeyChoice? SelectedMuteHotkeyChoice
+    {
+        get => _selectedMuteHotkeyChoice;
+        set
+        {
+            if (SetProperty(ref _selectedMuteHotkeyChoice, value))
+            {
+                _settings.MuteHotkey = value?.Binding;
+                SaveSettingsQuietly();
+                MuteHotkeyChangeRequested?.Invoke(value?.Binding);
+            }
+        }
+    }
+
+    public string MuteHotkeyStatusText
+    {
+        get => _muteHotkeyStatusText;
+        set => SetProperty(ref _muteHotkeyStatusText, value);
+    }
+
+    public string VersionAboutLine =>
+        $"Voice Studio {Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "0.9.8-rc.3"} · Native .NET 10 LTS WPF x64 · 100% Offline · Zero Cloud · Zero Telemetry · Alt+1..5 Tabs · Ctrl+B Bypass.";
 
     public AppSettings CurrentSettings => _settings;
 
@@ -1127,6 +1199,32 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasPartialRecordings));
         OnPropertyChanged(nameof(HasNoRecordings));
         OnPropertyChanged(nameof(EffectiveRecordingDirectory));
+        UpdateRecordingDiskSpaceLabel();
+    }
+
+    private void UpdateRecordingDiskSpaceLabel()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(EffectiveRecordingDirectory));
+            if (!string.IsNullOrWhiteSpace(root))
+            {
+                var drive = new DriveInfo(root);
+                if (drive.IsReady)
+                {
+                    var freeGiB = drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+                    RecordingDiskSpaceText = Strings.IsEnglish
+                        ? $"Free disk space ({drive.Name.TrimEnd('\\')}): {freeGiB:F1} GiB"
+                        : $"Dung lượng trống ({drive.Name.TrimEnd('\\')}): {freeGiB:F1} GiB";
+                    return;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // Ignore unmounted network/removable path errors.
+        }
+        RecordingDiskSpaceText = string.Empty;
     }
 
     public void CompleteAndDismissOnboarding()
@@ -1261,6 +1359,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     // Karaoke File Loading
     public void LoadKaraokeTrackFile(string filePath)
     {
+        _isBuiltInPracticeLoaded = false;
         if (_karaoke.TryLoadTrack(filePath, out var err))
         {
             KaraokeTrackLabel = $"{_karaoke.LoadedTrackTitle} ({FormatTime(_karaoke.TotalDuration)})";
@@ -1284,6 +1383,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             StatusBannerMessage = Strings.IsEnglish
                 ? $"Loaded Karaoke track: {Path.GetFileName(filePath)}"
                 : $"Đã nạp nhạc nền Karaoke: {Path.GetFileName(filePath)}";
+        }
+        else
+        {
+            StatusBannerMessage = err;
+            HasErrorBanner = true;
+        }
+        OnPropertyChanged(nameof(KaraokePlayButtonText));
+    }
+
+    public void LoadBuiltInPracticeTrack()
+    {
+        var bundle = VocalPracticeTrackSynthesizer.CreateCMajorPracticeBundle();
+        var title = Strings.IsEnglish
+            ? "Built-in C Major Vocal Practice (C – G – Am – F)"
+            : "Nhạc đệm luyện thanh C Major (Đô – Sol – La thứ – Fa)";
+
+        if (_karaoke.TryLoadSynthesizedTrack(title, bundle.Samples48kMono, out var err))
+        {
+            _isBuiltInPracticeLoaded = true;
+            _lrcDoc = Strings.IsEnglish ? bundle.LyricsEn : bundle.LyricsVi;
+            KaraokeTrackLabel = $"{_karaoke.LoadedTrackTitle} ({FormatTime(_karaoke.TotalDuration)})";
+            KaraokeDurationSeconds = Math.Max(1.0, _karaoke.TotalDuration.TotalSeconds);
+            KaraokePositionSeconds = 0;
+            KaraokeTimeText = $"00:00 / {FormatTime(_karaoke.TotalDuration)}";
+            LrcCurrentLine = _lrcDoc.Lines.FirstOrDefault()?.Text ?? string.Empty;
+            LrcNextLine = _lrcDoc.Lines.Skip(1).FirstOrDefault()?.Text ?? string.Empty;
+            StatusBannerMessage = Strings.IsEnglish
+                ? "Loaded 100% synthesized C Major practice track + synchronized LRC. Tip: set Root Key = C, Scale = major!"
+                : "Đã nạp nhạc đệm luyện thanh C Major + lời LRC đồng bộ (100% tổng hợp offline). Gợi ý: chọn Khóa C, thang âm major!";
         }
         else
         {
@@ -1319,16 +1447,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_previewPlayer.IsPlaying && string.Equals(_previewPlayer.ActiveFilePath, entry.FilePath, StringComparison.OrdinalIgnoreCase))
         {
             _previewPlayer.Stop();
+            ActivePreviewBannerText = string.Empty;
+            OnPropertyChanged(nameof(HasActivePreviewBanner));
             OnPropertyChanged(nameof(IsPreviewPlaying));
             return;
         }
 
         if (!_previewPlayer.TryPlay(entry.FilePath, _settings.MonitorEndpointId, MasterMute, _settings.Routing.MonitorVolume))
         {
+            ActivePreviewBannerText = string.Empty;
             StatusBannerMessage = Strings.IsEnglish
                 ? "Could not play recording. Check your headphone/output device."
                 : "Không thể phát bản thu. Vui lòng kiểm tra thiết bị tai nghe/loa.";
         }
+        else
+        {
+            ActivePreviewBannerText = Strings.IsEnglish
+                ? $"▶ Previewing on headphones: {entry.FileName}"
+                : $"▶ Đang phát thử qua tai nghe: {entry.FileName}";
+        }
+        OnPropertyChanged(nameof(HasActivePreviewBanner));
         OnPropertyChanged(nameof(IsPreviewPlaying));
     }
 
@@ -1412,7 +1550,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ThemeRequested?.Invoke(_settings.Theme);
         LanguageChanged?.Invoke(_settings.Language);
         HotkeyChangeRequested?.Invoke(null);
+        MuteHotkeyChangeRequested?.Invoke(null);
         _selectedHotkeyChoice = HotkeyChoices[0];
+        _selectedMuteHotkeyChoice = MuteHotkeyChoices[0];
         _showOnboardingBanner = true;
         LoadPresets(FactoryPresets.CleanId);
         RefreshDevicesAndHealth();
@@ -1659,6 +1799,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         RefreshAllVoiceBindings();
         _audioSession.UpdateSettings(_settings);
+        ReprocessQuickCheckIfReady();
         SaveSettingsQuietly();
         OnPropertyChanged(nameof(CanEditSelectedUserPreset));
     }
@@ -1681,7 +1822,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         IsPresetModified = true;
         _audioSession.UpdateSettings(_settings);
+        ReprocessQuickCheckIfReady();
         SaveSettingsQuietly();
+    }
+
+    private void ReprocessQuickCheckIfReady()
+    {
+        if (_quickCheck.HasSampleReady && _quickCheck.ReprocessWetBuffer(_settings))
+        {
+            QuickCheckStatusText = Strings.IsEnglish
+                ? "Updated Wet (B) in RAM with your new Preset/DSP settings — click Play B to compare!"
+                : "Đã cập nhật tức thì bản B (Wet) trong RAM theo Preset/DSP mới — bấm Nghe bản B để so sánh!";
+            SyncQuickCheckStatus();
+        }
     }
 
     private void ApplyRoutingChange([System.Runtime.CompilerServices.CallerMemberName] string? prop = null)
@@ -1714,7 +1867,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshLocalizedDefaultLabels()
     {
-        if (!_karaoke.IsLoaded)
+        UpdateRecordingDiskSpaceLabel();
+        if (_isBuiltInPracticeLoaded)
+        {
+            var bundle = VocalPracticeTrackSynthesizer.CreateCMajorPracticeBundle();
+            _lrcDoc = Strings.IsEnglish ? bundle.LyricsEn : bundle.LyricsVi;
+        }
+        else if (!_karaoke.IsLoaded)
         {
             KaraokeTrackLabel = Strings.IsEnglish
                 ? "No backing track loaded (.wav / .mp3)"
@@ -1739,6 +1898,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(GateEnabled));
         OnPropertyChanged(nameof(GateThresholdDb));
         OnPropertyChanged(nameof(DeEsserEnabled));
+        OnPropertyChanged(nameof(AutoFormantKeep));
+        OnPropertyChanged(nameof(TimbreTiltDb));
         OnPropertyChanged(nameof(EqLowDb));
         OnPropertyChanged(nameof(EqMidDb));
         OnPropertyChanged(nameof(EqHighDb));
@@ -1765,14 +1926,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         StatusBadgeText = state switch
         {
-            EngineState.Starting => "STARTING...",
-            EngineState.Live when rec && muted => "REC ● (MUTED)",
-            EngineState.Live when rec => "LIVE · REC ●",
-            EngineState.Live when muted => "LIVE (MUTED)",
-            EngineState.Live => en ? "LIVE — Active" : "LIVE — Đang chạy",
-            EngineState.Stopping => "STOPPING...",
-            EngineState.Error => $"ERROR ({_audioSession.LastError.ToContractCode()})",
-            _ => muted ? "OFF (MUTED)" : (en ? "OFF — Safe" : "OFF — Tắt")
+            EngineState.Starting => "◌ STARTING...",
+            EngineState.Live when rec && muted => "◉ REC ● (MUTED)",
+            EngineState.Live when rec => "◉ LIVE · REC ●",
+            EngineState.Live when muted => "⊘ LIVE (MUTED)",
+            EngineState.Live => en ? "● LIVE — Active" : "● LIVE — Đang chạy",
+            EngineState.Stopping => "◌ STOPPING...",
+            EngineState.Error => $"⚠ ERROR ({_audioSession.LastError.ToContractCode()})",
+            _ => muted ? "⊘ OFF (MUTED)" : (en ? "○ OFF — Safe" : "○ OFF — Tắt")
+        };
+
+        StatusBadgeTone = state switch
+        {
+            EngineState.Error => "danger",
+            EngineState.Live when rec => "danger",
+            EngineState.Live when muted => "muted",
+            EngineState.Live => "live",
+            _ => muted ? "muted" : "off"
         };
 
         if (state == EngineState.Error && !string.IsNullOrWhiteSpace(_audioSession.LastErrorMessage))
@@ -1806,14 +1976,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(MasterMute));
     }
 
-    private HotkeyChoice MatchHotkeyChoice(HotkeyBinding? binding)
+    private static HotkeyChoice MatchHotkeyChoice(IReadOnlyList<HotkeyChoice> list, HotkeyBinding? binding)
     {
         if (binding is null || string.IsNullOrWhiteSpace(binding.Key))
         {
-            return HotkeyChoices[0];
+            return list[0];
         }
 
-        foreach (var c in HotkeyChoices.Skip(1))
+        foreach (var c in list.Skip(1))
         {
             if (c.Binding is not null &&
                 string.Equals(c.Binding.Key, binding.Key, StringComparison.OrdinalIgnoreCase) &&
@@ -1823,7 +1993,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        return HotkeyChoices[0];
+        return list[0];
     }
 
     private static void DispatchToUi(Action action)

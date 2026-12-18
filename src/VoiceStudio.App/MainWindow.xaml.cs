@@ -66,7 +66,10 @@ public partial class MainWindow : Window
         {
             WindowState = WindowState.Normal;
         }
+        Topmost = true;
         Activate();
+        Topmost = false;
+        Focus();
         UpdateMeterTimerRunningState();
     }
 
@@ -101,11 +104,17 @@ public partial class MainWindow : Window
 
         _hotkeyManager.AttachWindow(this);
         _hotkeyManager.HotkeyPressed += (_, _) => Dispatcher.BeginInvoke(() => _ = _vm.ToggleLiveAsync());
+        _hotkeyManager.MuteHotkeyPressed += (_, _) => Dispatcher.BeginInvoke(() => _vm.MasterMute = !_vm.MasterMute);
         _vm.HotkeyChangeRequested += ApplyHotkeyBinding;
+        _vm.MuteHotkeyChangeRequested += ApplyMuteHotkeyBinding;
 
         if (_vm.CurrentSettings.Hotkey is not null)
         {
             ApplyHotkeyBinding(_vm.CurrentSettings.Hotkey);
+        }
+        if (_vm.CurrentSettings.MuteHotkey is not null)
+        {
+            ApplyMuteHotkeyBinding(_vm.CurrentSettings.MuteHotkey);
         }
     }
 
@@ -113,6 +122,12 @@ public partial class MainWindow : Window
     {
         _hotkeyManager.TryApplyBinding(binding, out var msg, _vm.Strings.IsEnglish);
         _vm.HotkeyStatusText = msg;
+    }
+
+    private void ApplyMuteHotkeyBinding(HotkeyBinding? binding)
+    {
+        _hotkeyManager.TryApplyMuteBinding(binding, out var msg, _vm.Strings.IsEnglish);
+        _vm.MuteHotkeyStatusText = msg;
     }
 
     private void OnMainWindowContentRendered(object? sender, EventArgs e)
@@ -234,7 +249,7 @@ public partial class MainWindow : Window
         var title = _vm.Strings.IsEnglish ? "Save New Preset" : "Lưu Preset mới";
         var prompt = _vm.Strings.IsEnglish ? "Preset name (max 64 characters):" : "Nhập tên Preset (tối đa 64 ký tự):";
         var defVal = _vm.Strings.IsEnglish ? "My Studio Voice" : "Giọng của tôi";
-        var dlg = new TextPromptDialog(title, prompt, defVal) { Owner = this };
+        var dlg = new TextPromptDialog(title, prompt, defVal, _vm.Strings.IsEnglish) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
             try { _vm.SaveNewUserPreset(dlg.ResultText); }
@@ -253,7 +268,7 @@ public partial class MainWindow : Window
         if (_vm.SelectedPreset is not { IsFactory: false } cur) return;
         var title = _vm.Strings.IsEnglish ? "Rename Preset" : "Đổi tên Preset";
         var prompt = _vm.Strings.IsEnglish ? "New preset name:" : "Tên mới cho Preset:";
-        var dlg = new TextPromptDialog(title, prompt, cur.Name) { Owner = this };
+        var dlg = new TextPromptDialog(title, prompt, cur.Name, _vm.Strings.IsEnglish) { Owner = this };
         if (dlg.ShowDialog() == true)
         {
             try { _vm.RenameSelectedUserPreset(dlg.ResultText); }
@@ -387,6 +402,21 @@ public partial class MainWindow : Window
         if (sender is Button { Tag: RecordingEntry entry })
         {
             _vm.PlayOrStopRecordingPreview(entry);
+        }
+    }
+
+    private void OnRevealRecordingClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: RecordingEntry entry } && File.Exists(entry.FilePath))
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{entry.FilePath}\"") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                _vm.StatusBannerMessage = ex.Message;
+            }
         }
     }
 

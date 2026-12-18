@@ -3,7 +3,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
-    $version = '0.9.5-rc.2'
+    [xml]$buildProps = Get-Content -Path (Join-Path $repoRoot 'Directory.Build.props') -Encoding UTF8
+    $version = ($buildProps.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version.Trim()
+    if (-not $version) {
+        Write-Error 'Could not read <Version> from Directory.Build.props'
+        exit 1
+    }
     $appProject = 'src/VoiceStudio.App/VoiceStudio.App.csproj'
     $liteOut = Join-Path $repoRoot 'artifacts/publish/lite'
     $standaloneOut = Join-Path $repoRoot 'artifacts/publish/standalone'
@@ -115,6 +120,16 @@ try {
                 licenseConcluded = 'CC0-1.0'
                 licenseDeclared  = 'CC0-1.0'
                 comment          = 'Synthesized deterministically by SoundboardSynthesizer.cs (chime.wav, clap.wav, beep.wav)'
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-IconAssets'
+                name             = 'VoiceStudio.Icon.FirstPartyAssets'
+                versionInfo      = $version
+                downloadLocation = 'NOASSERTION'
+                filesAnalyzed    = $false
+                licenseConcluded = 'CC0-1.0'
+                licenseDeclared  = 'CC0-1.0'
+                comment          = 'Synthesized deterministically first-party studio icon (assets/icons/voicestudio.ico)'
             }
         )
     }
@@ -123,7 +138,14 @@ try {
     foreach ($dir in @($liteOut, $standaloneOut)) {
         Copy-Item -Path (Join-Path $repoRoot 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $dir 'THIRD_PARTY_NOTICES.md') -Force
         Copy-Item -Path (Join-Path $repoRoot 'docs/QUICKSTART_VI.md') -Destination (Join-Path $dir 'QUICKSTART_VI.md') -Force
+        Copy-Item -Path (Join-Path $repoRoot 'scripts/install-per-user.ps1') -Destination (Join-Path $dir 'install-per-user.ps1') -Force
+        Copy-Item -Path (Join-Path $repoRoot 'scripts/uninstall-per-user.ps1') -Destination (Join-Path $dir 'uninstall-per-user.ps1') -Force
         Copy-Item -Path $sbomPath -Destination (Join-Path $dir 'sbom.spdx.json') -Force
+
+        $iconDestDir = Join-Path $dir 'assets/icons'
+        New-Item -ItemType Directory -Force -Path $iconDestDir | Out-Null
+        Copy-Item -Path (Join-Path $repoRoot 'assets/icons/voicestudio.ico') -Destination (Join-Path $iconDestDir 'voicestudio.ico') -Force
+        Copy-Item -Path (Join-Path $repoRoot 'assets/icons/PROVENANCE.md') -Destination (Join-Path $iconDestDir 'PROVENANCE.md') -Force
 
         $pdbs = Get-ChildItem -Path $dir -Recurse -Filter '*.pdb'
         if ($pdbs.Count -gt 0) {

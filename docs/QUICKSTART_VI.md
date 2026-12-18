@@ -1,16 +1,16 @@
 # Hướng dẫn sử dụng nhanh Voice Studio (Quickstart & Xử lý sự cố)
 
-**Phiên bản:** `0.9.5-rc.2` · **Nền tảng:** Windows 11 x64 · **100% Offline & Miễn phí (Zero Telemetry)**
+**Phiên bản:** `0.9.8-rc.3` · **Nền tảng:** Windows 11 x64 · **100% Offline & Miễn phí (Zero Telemetry)**
 
 ---
 
 ## 1. Bắt đầu trong 60 giây (Không cần tài khoản, không cần cài driver)
-1. Giải nén thư mục Voice Studio vào vị trí bất kỳ (hỗ trợ cả đường dẫn tiếng Việt có dấu) và mở `VoiceStudio.App.exe` (hoặc chạy `Launch_VoiceStudio.cmd` ở bản Lite để tự kiểm tra `.NET 10 Desktop Runtime`).
-2. **Quyền riêng tư mặc định:** Khi vừa mở, Microphone, Nghe thử (Monitor) và Ghi âm đều **TẮT (`OFF`)**. Thanh **Onboarding 4 bước** hướng dẫn bạn làm quen nhanh và có thể bấm *Đã hiểu / Ẩn* để lưu trạng thái.
-3. Ở thanh trên cùng, chọn **Mic đầu vào** và **Tai nghe Monitor**. Bạn có thể bấm **Thử mức Mic** hoặc mở **Nghe thử A/B (`Ctrl+Shift+C`)**:
+1. Giải nén thư mục Voice Studio vào vị trí bất kỳ (hỗ trợ cả đường dẫn tiếng Việt có dấu) và mở `VoiceStudio.App.exe` (hoặc chạy `Launch_VoiceStudio.cmd` ở bản Lite để tự kiểm tra `.NET 10 Desktop Runtime`). Nếu muốn tạo shortcut ở Start Menu/Desktop không cần quyền Admin, chạy `powershell -ExecutionPolicy Bypass -File .\install-per-user.ps1`.
+2. **Quyền riêng tư mặc định:** Khi vừa mở, Microphone, Nghe thử (Monitor) và Ghi âm đều **TẮT (`OFF`)**. Thanh **Onboarding 4 bước** hướng dẫn bạn làm quen nhanh và có thể bấm *Hoàn tất / Bỏ qua* để lưu trạng thái.
+3. Ở thanh trên cùng, chọn **Mic đầu vào** và **Tai nghe nghe thử**. Bạn có thể bấm **Kiểm tra mức Mic** hoặc mở **Nghe thử A/B (`Ctrl+Shift+C`)**:
    - **Nghe thử A/B (10s):** Ứng dụng đếm ngược 3 giây, thu tối đa 10 giây vào RAM rồi **tự tắt Mic ngay lập tức**.
-   - Bấm **Nghe bản A (Gốc)** và **Nghe bản B (Đã xử lý)** để so sánh chất giọng, bật **Khử chói âm gió (De-Esser)** nếu mic hơi gắt âm `s/x/ch`, chọn Preset (`Clean`, `Deep`, `Bright`, `Robot`, `Radio`, `Karaoke`) rồi bấm **Lưu nhanh thành Preset**.
-4. Khi đã ưng ý, bấm **Bắt đầu Live** (và bấm **Ghi âm WAV** nếu muốn lưu tệp âm thanh). Phím tắt nhanh: `Alt+1..5` chuyển 5 tab, nhấp vào huy hiệu `CLIP (N) ✕` để xóa bộ đếm quá tải.
+   - Bấm **Nghe bản A (Gốc)** và **Nghe bản B (Đã xử lý)** để so sánh chất giọng. Đặc biệt: bạn có thể **đổi Preset, bật Khử chói De-Esser, bật Giữ âm sắc tự nhiên (Auto Formant Keep) hoặc kéo thanh Vocal Timbre** — bản B trong RAM sẽ tự cập nhật tức thì mà không cần thu lại Mic! Nhấn `Esc` để đóng bảng Nghe thử và xóa sạch RAM.
+4. Khi đã ưng ý, bấm **Bắt đầu Live (`Ctrl+Shift+L`)** và bấm **Ghi âm WAV (`Ctrl+R`)** nếu muốn lưu tệp âm thanh. Phím tắt nhanh: `Ctrl+M` Tắt tiếng tổng, `Ctrl+B` Bật/Tắt A/B Bypass, `Alt+1..5` chuyển 5 tab, nhấp vào huy hiệu `CLIP (N) ✕` để xóa bộ đếm quá tải. Bạn cũng có thể cài thêm **2 phím tắt toàn cục** (Live + Tắt tiếng tổng khi đang chơi game) trong tab Cài đặt.
 
 ---
 
@@ -26,7 +26,7 @@ Voice Studio không tự cài kernel driver để bảo đảm an toàn hệ th�
 ---
 
 ## 3. Hát Karaoke & Chỉnh cao độ (Singing Mode)
-1. Vào tab **Karaoke / Hát**, chọn hoặc kéo-thả tệp nhạc nền `.wav` hoặc `.mp3` trên máy của bạn. Nếu có tệp lời `.lrc` cùng tên trong cùng thư mục, lời bài hát sẽ tự động nạp!
+1. Vào tab **Karaoke / Hát**, chọn hoặc kéo-thả tệp nhạc nền `.wav` hoặc `.mp3` trên máy của bạn (hoặc bấm nút **🎹 Nhạc luyện thanh C Major + LRC** để thử ngay nhạc đệm tổng hợp 100% offline không cần tìm file ngoài). Nếu có tệp lời `.lrc` cùng tên trong cùng thư mục, lời bài hát sẽ tự động nạp!
 2. Chọn **Khóa nhạc (Key)** và **Thang âm (Major / Minor / Chromatic)** rồi tích **Bật Chỉnh cao độ đơn âm (Pitch Correction)**.
 3. Mặc định nhạc nền chỉ phát ra tai nghe Monitor của bạn; nếu muốn người nghe bên Discord hoặc tệp Ghi âm WAV nghe cả nhạc nền, hãy tích ô tùy chọn tương ứng ở dưới thanh âm lượng nhạc nền.
 
@@ -46,4 +46,4 @@ Voice Studio không tự cài kernel driver để bảo đảm an toàn hệ th�
 ## 5. Lưu trữ, Sao lưu, Hạ cấp & Gỡ bỏ sạch
 - **Vị trí cấu hình & Preset:** `%LOCALAPPDATA%\VoiceStudio\` (`settings.json`, `presets\*.json`, `recordings-index.json`, `logs\` giới hạn ≤ 5 MiB, không bao giờ ghi nội dung âm thanh vào log).
 - **Vị trí bản thu WAV mặc định:** `Music\Voice Studio\` (hoặc thư mục do bạn chọn).
-- **Gỡ cài đặt (Portable):** Tắt hẳn Voice Studio (nếu đã bật *Khởi động cùng Windows* trong Cài đặt, hãy bỏ tích trước khi xóa), sau đó xóa thư mục giải nén ứng dụng. Các bản thu WAV và Preset cá nhân trong `%LOCALAPPDATA%\VoiceStudio` được giữ an toàn cho tới khi bạn chủ động xóa.
+- **Gỡ cài đặt sạch:** Nếu đã cài qua script, chạy `powershell -ExecutionPolicy Bypass -File .\uninstall-per-user.ps1` (mặc định giữ lại Preset cá nhân & tệp WAV; truyền `-RemoveUserData` nếu muốn xóa cả cấu hình trong `%LOCALAPPDATA%\VoiceStudio`). Nếu dùng bản Portable, chỉ cần tắt hẳn app và xóa thư mục giải nén.

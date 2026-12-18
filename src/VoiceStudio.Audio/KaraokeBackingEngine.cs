@@ -142,6 +142,63 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
         }
     }
 
+    public bool TryLoadSynthesizedTrack(string trackTitle, float[] samples48kMono, out string errorMessage)
+    {
+        Unload();
+
+        if (samples48kMono is null || samples48kMono.Length < TargetSampleRate / 2)
+        {
+            LastError = AudioErrorCode.DecodeError;
+            LastErrorMessage = errorMessage = "Mẫu nhạc tổng hợp không hợp lệ.";
+            return false;
+        }
+
+        try
+        {
+            var byteBytes = new byte[samples48kMono.Length * sizeof(float)];
+            Buffer.BlockCopy(samples48kMono, 0, byteBytes, 0, byteBytes.Length);
+            var memStream = new MemoryStream(byteBytes, writable: false);
+            var wf = WaveFormat.CreateIeeeFloatWaveFormat(TargetSampleRate, 1);
+            var rawWave = new RawSourceWaveStream(memStream, wf);
+            var fmtInfo = WasapiFormatHelper.TryConvertWaveFormat(wf)!;
+
+            lock (_streamLock)
+            {
+                _waveStream = rawWave;
+                _sourceFormat = fmtInfo;
+                LoadedFilePath = null;
+                LoadedTrackTitle = string.IsNullOrWhiteSpace(trackTitle) ? "C Major Practice" : trackTitle.Trim();
+                TotalDuration = TimeSpan.FromSeconds(samples48kMono.Length / (double)TargetSampleRate);
+                IsLoaded = true;
+                _isPlaying = false;
+                _backingRing = new SpscFloatRingBuffer(TargetSampleRate * 5);
+                Interlocked.Exchange(ref _playedFrames48k, 0);
+                Interlocked.Exchange(ref _seekBaseFrames48k, 0);
+                LastError = AudioErrorCode.None;
+                LastErrorMessage = null;
+
+                _decodeSignal = new AutoResetEvent(true);
+                _decoderCts = new CancellationTokenSource();
+                _decoderThread = new Thread(() => RunDecodeWorker(_decoderCts.Token))
+                {
+                    Name = "VoiceStudio.BackingDecoder",
+                    IsBackground = true
+                };
+                _decoderThread.Start();
+            }
+
+            errorMessage = string.Empty;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            LastError = AudioErrorCode.DecodeError;
+            LastErrorMessage = errorMessage = $"Không thể nạp nhạc luyện thanh: {ex.Message}";
+            _logger?.Warn(errorMessage);
+            return false;
+        }
+    }
+
     public void Play()
     {
         if (!IsLoaded)

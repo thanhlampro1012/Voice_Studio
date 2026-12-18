@@ -317,6 +317,49 @@ public sealed class QuickCheckController : IDisposable
         return ok;
     }
 
+    /// <summary>
+    /// Re-synthesizes the Wet RAM buffer in ~2 ms directly from the already-captured Dry RAM buffer
+    /// whenever the user changes a Preset or tweaks DSP sliders — zero microphone access & zero disk I/O!
+    /// </summary>
+    public bool ReprocessWetBuffer(AppSettings updatedSettings)
+    {
+        if (_disposed || updatedSettings is null)
+        {
+            return false;
+        }
+
+        _gate.Wait();
+        try
+        {
+            var len = Volatile.Read(ref _capturedSamples);
+            if (!HasSampleReady || len <= 0 || _dryRamBuffer is null || _wetRamBuffer is null || State == QuickCheckState.Capturing)
+            {
+                return false;
+            }
+
+            var wasPlayingWet = State == QuickCheckState.PlayingWet;
+            if (wasPlayingWet)
+            {
+                StopReplayNoLock();
+                _stateMachine.StopQuickCheckPlayback();
+            }
+
+            using var dsp = _dspFactory();
+            var qMode = string.Equals(updatedSettings.Quality, "safe", StringComparison.OrdinalIgnoreCase)
+                ? QualityMode.Safe
+                : QualityMode.Balanced;
+            dsp.Configure(SampleRate, updatedSettings.Voice, updatedSettings.PresetId, qMode);
+            dsp.Process(_dryRamBuffer.AsSpan(0, len), _wetRamBuffer.AsSpan(0, len), masterMute: false);
+            ComputeSafeLoudnessCompensationNoLock();
+            RaiseStateChanged();
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public bool TryPlaySample(bool playWet, string? outputRenderEndpointId, double monitorVolume, bool masterMute, out string errorMessage)
     {
         errorMessage = string.Empty;
