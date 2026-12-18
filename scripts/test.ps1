@@ -17,7 +17,7 @@ try {
         exit $LASTEXITCODE
     }
 
-    Write-Host 'ALL M0 AUTOMATED TESTS PASSED.'
+    Write-Host 'ALL AUTOMATED TESTS PASSED.'
 }
 finally {
     Pop-Location

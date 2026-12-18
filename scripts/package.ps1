@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
 try {
-    $version = '0.1.0-m0'
+    $version = '0.9.0-rc.1'
     $appProject = 'src/VoiceStudio.App/VoiceStudio.App.csproj'
     $liteOut = Join-Path $repoRoot 'artifacts/publish/lite'
     $standaloneOut = Join-Path $repoRoot 'artifacts/publish/standalone'
@@ -37,12 +37,24 @@ try {
         exit $LASTEXITCODE
     }
 
+    $requiredSoundAssets = @('chime.wav', 'clap.wav', 'beep.wav', 'PROVENANCE.md')
+
     foreach ($dir in @($liteOut, $standaloneOut)) {
         Copy-Item -Path (Join-Path $repoRoot 'THIRD_PARTY_NOTICES.md') -Destination (Join-Path $dir 'THIRD_PARTY_NOTICES.md') -Force
+        Copy-Item -Path (Join-Path $repoRoot 'docs/QUICKSTART_VI.md') -Destination (Join-Path $dir 'QUICKSTART_VI.md') -Force
+
         $pdbs = Get-ChildItem -Path $dir -Recurse -Filter '*.pdb'
         if ($pdbs.Count -gt 0) {
             Write-Error "Unexpected PDB files found in publish output: $($pdbs.FullName -join ', ')"
             exit 1
+        }
+
+        foreach ($asset in $requiredSoundAssets) {
+            $assetPath = Join-Path $dir "assets/sounds/$asset"
+            if (-not (Test-Path $assetPath)) {
+                Write-Error "Missing required soundboard asset in publish folder: $assetPath"
+                exit 1
+            }
         }
     }
 
@@ -66,6 +78,10 @@ try {
     Write-Host "Lite ZIP:       $liteZipMiB MiB (budget <= 25 MiB) | Unpacked: $liteDirMiB MiB"
     Write-Host "Standalone ZIP: $standaloneZipMiB MiB (budget <= 100 MiB) | Unpacked: $standaloneDirMiB MiB (budget <= 200 MiB)"
     Write-Host "Checksums:      $checksumsPath"
+
+    if ($liteZipMiB -gt 25.0) { Write-Error "Lite ZIP exceeded 25 MiB budget: $liteZipMiB MiB"; exit 1 }
+    if ($standaloneZipMiB -gt 100.0) { Write-Error "Standalone ZIP exceeded 100 MiB budget: $standaloneZipMiB MiB"; exit 1 }
+    if ($standaloneDirMiB -gt 200.0) { Write-Error "Standalone unpacked folder exceeded 200 MiB budget: $standaloneDirMiB MiB"; exit 1 }
 }
 finally {
     Pop-Location

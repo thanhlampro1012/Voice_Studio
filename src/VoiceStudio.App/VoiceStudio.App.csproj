@@ -7,6 +7,7 @@
     <AssemblyName>VoiceStudio.App</AssemblyName>
     <PublishTrimmed>false</PublishTrimmed>
     <PublishAot>false</PublishAot>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>

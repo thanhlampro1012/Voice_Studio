@@ -26,7 +26,13 @@ public sealed class WasapiDeviceService : IAudioDeviceService
 
     public event EventHandler<DeviceChangeNotification>? DeviceChanged;
 
-    public IReadOnlyList<AudioDeviceInfo> EnumerateDevices(AudioDeviceFlow flow)
+    public IReadOnlyList<AudioDeviceInfo> EnumerateDevices(AudioDeviceFlow flow) =>
+        EnumerateDevicesCore(flow, probeMixFormat: false);
+
+    public IReadOnlyList<AudioDeviceInfo> EnumerateDevicesWithFormats(AudioDeviceFlow flow) =>
+        EnumerateDevicesCore(flow, probeMixFormat: true);
+
+    private IReadOnlyList<AudioDeviceInfo> EnumerateDevicesCore(AudioDeviceFlow flow, bool probeMixFormat)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
@@ -50,7 +56,7 @@ public sealed class WasapiDeviceService : IAudioDeviceService
             {
                 using (device)
                 {
-                    var info = TryMapDevice(device, flow, defaultId);
+                    var info = TryMapDevice(device, flow, defaultId, probeMixFormat);
                     if (info is not null)
                     {
                         results.Add(info);
@@ -93,7 +99,7 @@ public sealed class WasapiDeviceService : IAudioDeviceService
                 }
             }
 
-            return TryMapDevice(device, flow, defaultId);
+            return TryMapDevice(device, flow, defaultId, probeMixFormat: true);
         }
         catch (Exception)
         {
@@ -186,7 +192,7 @@ public sealed class WasapiDeviceService : IAudioDeviceService
         }, (this, notification), preferLocal: false);
     }
 
-    private static AudioDeviceInfo? TryMapDevice(MMDevice device, AudioDeviceFlow flow, string? defaultId)
+    private static AudioDeviceInfo? TryMapDevice(MMDevice device, AudioDeviceFlow flow, string? defaultId, bool probeMixFormat)
     {
         try
         {
@@ -194,7 +200,8 @@ public sealed class WasapiDeviceService : IAudioDeviceService
             var name = isAvailable ? device.FriendlyName : device.ID;
             AudioFormatInfo? format = null;
 
-            if (isAvailable)
+            // Avoid activating third-party driver IAudioClient APO DLLs during cold OFF UI dropdown enumeration!
+            if (isAvailable && probeMixFormat)
             {
                 try
                 {

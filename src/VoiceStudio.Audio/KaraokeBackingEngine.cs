@@ -18,7 +18,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
     public const long MaxTrackFileBytes = 512L * 1024L * 1024L; // 512 MiB guard
 
     private readonly object _streamLock = new();
-    private readonly SpscFloatRingBuffer _backingRing = new(TargetSampleRate * 5); // 5.0 s bounded streaming buffer
+    private SpscFloatRingBuffer? _backingRing; // Allocated lazily only while a Karaoke track is loaded!
     private readonly IAppLogger? _logger;
 
     private WaveStream? _waveStream;
@@ -105,7 +105,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
                 TotalDuration = stream.TotalTime;
                 IsLoaded = true;
                 _isPlaying = false;
-                _backingRing.Clear();
+                _backingRing = new SpscFloatRingBuffer(TargetSampleRate * 5);
                 Interlocked.Exchange(ref _playedFrames48k, 0);
                 Interlocked.Exchange(ref _seekBaseFrames48k, 0);
                 LastError = AudioErrorCode.None;
@@ -195,7 +195,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
 
             _pendingSeekTargetByte = alignedByte;
             _pendingSeek = true;
-            _backingRing.Clear();
+            _backingRing?.Clear();
             Interlocked.Exchange(ref _seekBaseFrames48k, (long)(clamped.TotalSeconds * TargetSampleRate));
             Interlocked.Exchange(ref _playedFrames48k, 0);
             _decodeSignal?.Set();
@@ -204,16 +204,17 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
 
     public int ReadMono48k(Span<float> destination)
     {
-        if (!IsLoaded || !_isPlaying || destination.IsEmpty)
+        var ring = _backingRing;
+        if (!IsLoaded || !_isPlaying || ring is null || destination.IsEmpty)
         {
             return 0;
         }
 
-        var read = _backingRing.Read(destination);
+        var read = ring.Read(destination);
         if (read > 0)
         {
             Interlocked.Add(ref _playedFrames48k, read);
-            if (_backingRing.FillRatio < 0.65)
+            if (ring.FillRatio < 0.65)
             {
                 _decodeSignal?.Set();
             }
@@ -262,7 +263,8 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
             LoadedFilePath = null;
             LoadedTrackTitle = null;
             TotalDuration = TimeSpan.Zero;
-            _backingRing.Clear();
+            _backingRing?.Clear();
+            _backingRing = null;
             Interlocked.Exchange(ref _playedFrames48k, 0);
             Interlocked.Exchange(ref _seekBaseFrames48k, 0);
         }
@@ -285,6 +287,12 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
 
         while (!token.IsCancellationRequested)
         {
+            var ring = _backingRing;
+            if (ring is null)
+            {
+                break;
+            }
+
             if (_pendingSeek)
             {
                 lock (_streamLock)
@@ -292,14 +300,14 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
                     if (_waveStream is not null && _pendingSeek)
                     {
                         _waveStream.Position = _pendingSeekTargetByte;
-                        _backingRing.Clear();
+                        ring.Clear();
                         resampler.Reset();
                         _pendingSeek = false;
                     }
                 }
             }
 
-            if (_backingRing.AvailableToWrite < resampledBuf.Length)
+            if (ring.AvailableToWrite < resampledBuf.Length)
             {
                 _decodeSignal?.WaitOne(25);
                 continue;
@@ -325,7 +333,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
 
             if (bytesRead <= 0)
             {
-                if (_isPlaying && _backingRing.AvailableToRead == 0)
+                if (_isPlaying && ring.AvailableToRead == 0)
                 {
                     _isPlaying = false;
                     TrackEnded?.Invoke(this, EventArgs.Empty);
@@ -341,7 +349,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
                 var outFrames = resampler.Process(monoBuf.AsSpan(0, monoFrames), resampledBuf);
                 if (outFrames > 0)
                 {
-                    _backingRing.Write(resampledBuf.AsSpan(0, outFrames));
+                    ring.Write(resampledBuf.AsSpan(0, outFrames));
                 }
             }
         }

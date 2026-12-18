@@ -12,6 +12,7 @@ namespace VoiceStudio.Dsp;
 public sealed class YinPitchCorrector
 {
     private static readonly string[] NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    private static readonly string[] MidiNoteLabels = BuildMidiNoteLabelCache();
     private static readonly int[] ChromaticIntervals = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     private static readonly int[] MajorIntervals = [0, 2, 4, 5, 7, 9, 11];
     private static readonly int[] MinorIntervals = [0, 2, 3, 5, 7, 8, 10];
@@ -42,9 +43,26 @@ public sealed class YinPitchCorrector
     private float _targetShiftSt;
     private float _smoothedShiftSt;
     private int _lastTargetMidi = -1;
-    private PitchTelemetry _latestTelemetry = PitchTelemetry.Inactive;
 
-    public PitchTelemetry LatestTelemetry => _latestTelemetry;
+    // Primitive zero-alloc telemetry state (record allocated only lazily when UI polls LatestTelemetry at 16 Hz!)
+    private volatile bool _telIsVoiced;
+    private volatile float _telFreqHz;
+    private volatile int _telTargetMidi;
+    private volatile int _telNearestMidi;
+    private volatile float _telCentsError;
+    private volatile float _telAppliedShiftSt;
+
+    public PitchTelemetry LatestTelemetry =>
+        (_enabled && _telIsVoiced)
+            ? new PitchTelemetry(
+                _telFreqHz,
+                _telTargetMidi,
+                FormatMidiNoteName(_telNearestMidi),
+                _telCentsError,
+                _telAppliedShiftSt,
+                IsVoiced: true)
+            : PitchTelemetry.Inactive;
+
     public float CurrentCorrectionSemitones => _enabled ? _smoothedShiftSt : 0f;
 
     public void Configure(int sampleRate, PitchCorrectionSettings settings, bool safeQuality = false)
@@ -78,7 +96,7 @@ public sealed class YinPitchCorrector
         {
             _targetShiftSt = 0f;
             _smoothedShiftSt = 0f;
-            _latestTelemetry = PitchTelemetry.Inactive;
+            _telIsVoiced = false;
         }
     }
 
@@ -90,7 +108,7 @@ public sealed class YinPitchCorrector
         _targetShiftSt = 0f;
         _smoothedShiftSt = 0f;
         _lastTargetMidi = -1;
-        _latestTelemetry = PitchTelemetry.Inactive;
+        _telIsVoiced = false;
     }
 
     /// <summary>
@@ -251,13 +269,12 @@ public sealed class YinPitchCorrector
         }
 
         var nearestChromaticMidi = (int)Math.Round(exactMidi);
-        _latestTelemetry = new PitchTelemetry(
-            DetectedFrequencyHz: (float)Math.Round(f0, 1),
-            TargetMidiNote: targetMidi,
-            DetectedNoteName: FormatMidiNoteName(nearestChromaticMidi),
-            CentsError: (float)Math.Round(centsError, 1),
-            AppliedShiftSemitones: (float)Math.Round(_smoothedShiftSt, 2),
-            IsVoiced: true);
+        _telFreqHz = (float)Math.Round(f0, 1);
+        _telTargetMidi = targetMidi;
+        _telNearestMidi = nearestChromaticMidi;
+        _telCentsError = (float)Math.Round(centsError, 1);
+        _telAppliedShiftSt = (float)Math.Round(_smoothedShiftSt, 2);
+        _telIsVoiced = true;
     }
 
     private void DecayUnvoiced()
@@ -270,7 +287,7 @@ public sealed class YinPitchCorrector
         }
 
         _lastTargetMidi = -1;
-        _latestTelemetry = PitchTelemetry.Inactive;
+        _telIsVoiced = false;
     }
 
     private int FindNearestScaleMidi(double exactMidi, int previousMidi)
@@ -332,15 +349,19 @@ public sealed class YinPitchCorrector
         _ => 0
     };
 
-    public static string FormatMidiNoteName(int midiNote)
-    {
-        if (midiNote <= 0)
-        {
-            return "--";
-        }
+    public static string FormatMidiNoteName(int midiNote) =>
+        (uint)midiNote < (uint)MidiNoteLabels.Length ? MidiNoteLabels[midiNote] : "--";
 
-        var pc = ((midiNote % 12) + 12) % 12;
-        var octave = (midiNote / 12) - 1;
-        return $"{NoteNames[pc]}{octave}";
+    private static string[] BuildMidiNoteLabelCache()
+    {
+        var table = new string[128];
+        table[0] = "--";
+        for (var m = 1; m < table.Length; m++)
+        {
+            var pc = ((m % 12) + 12) % 12;
+            var octave = (m / 12) - 1;
+            table[m] = $"{NoteNames[pc]}{octave}";
+        }
+        return table;
     }
 }

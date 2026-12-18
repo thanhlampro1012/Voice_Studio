@@ -119,6 +119,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        // Reclaim transient startup XAML/BAML parser allocations once initial window renders
+        GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
         UpdateMeterTimerRunningState();
     }
 

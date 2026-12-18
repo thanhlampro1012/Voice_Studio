@@ -29,8 +29,8 @@ public sealed class VoiceDspGraph : IDspGraph
     private readonly YinPitchCorrector _pitchCorrector = new();
     private readonly WsolaPitchProcessor _pitchShifter = new();
     private readonly VocalCompressor _compressor = new();
-    private readonly BoundedEchoEffect _echo = new();
-    private readonly StudioShortReverb _reverb = new();
+    private BoundedEchoEffect? _echo;
+    private StudioShortReverb? _reverb;
 
     private readonly float[] _dryAlignmentRing = new float[DryDelayBufferSize];
     private int _dryWritePos;
@@ -138,8 +138,18 @@ public sealed class VoiceDspGraph : IDspGraph
         _eqHigh.SetHighShelf(SampleRate, 4200.0, settings.EqHighDb);
 
         _compressor.Configure(SampleRate, settings.CompressorThresholdDb, settings.CompressorRatio);
-        _echo.Configure(SampleRate, settings.EchoDelayMs, settings.EchoFeedback, settings.EchoWet);
-        _reverb.Configure(SampleRate, settings.ReverbWet, safeQuality);
+
+        if (settings.EchoWet > 1e-4 || _echo is not null)
+        {
+            _echo ??= new BoundedEchoEffect();
+            _echo.Configure(SampleRate, settings.EchoDelayMs, settings.EchoFeedback, settings.EchoWet);
+        }
+
+        if (settings.ReverbWet > 1e-4 || _reverb is not null)
+        {
+            _reverb ??= new StudioShortReverb();
+            _reverb.Configure(SampleRate, settings.ReverbWet, safeQuality);
+        }
     }
 
     public void Process(ReadOnlySpan<float> input, Span<float> output, bool masterMute)
@@ -214,8 +224,8 @@ public sealed class VoiceDspGraph : IDspGraph
         }
 
         // Stage 4: Bounded Echo + Short Vocal Reverb
-        _echo.ProcessInPlace(wet);
-        _reverb.ProcessInPlace(wet);
+        _echo?.ProcessInPlace(wet);
+        _reverb?.ProcessInPlace(wet);
 
         // Stage 5: Latency-aligned Dry/Wet Bypass Crossfade + Exact 10 ms Linear MasterMute + Brickwall -1 dBFS Safety Limiter
         var delayOffset = _pitchShifter.AlgorithmicLatencySamples;
@@ -257,8 +267,8 @@ public sealed class VoiceDspGraph : IDspGraph
         _pitchCorrector.Reset();
         _pitchShifter.Reset();
         _compressor.Reset();
-        _echo.Reset();
-        _reverb.Reset();
+        _echo?.Reset();
+        _reverb?.Reset();
         _robotPhase = 0.0;
     }
 

@@ -80,8 +80,8 @@ public sealed class WasapiSpikeTests(ITestOutputHelper output)
     {
         // Read-only endpoint metadata query (does NOT open microphone capture or activate audio hardware).
         using var svc = new WasapiDeviceService();
-        var renders = svc.EnumerateDevices(AudioDeviceFlow.Render);
-        var captures = svc.EnumerateDevices(AudioDeviceFlow.Capture);
+        var renders = svc.EnumerateDevicesWithFormats(AudioDeviceFlow.Render);
+        var captures = svc.EnumerateDevicesWithFormats(AudioDeviceFlow.Capture);
 
         Assert.NotNull(renders);
         Assert.NotNull(captures);
