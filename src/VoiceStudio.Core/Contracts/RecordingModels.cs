@@ -1,0 +1,37 @@
+using System.Text.Json.Serialization;
+
+namespace VoiceStudio.Core.Contracts;
+
+public sealed class RecordingEntry
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = Guid.NewGuid().ToString("D");
+
+    [JsonPropertyName("filePath")]
+    public string FilePath { get; set; } = string.Empty;
+
+    [JsonPropertyName("fileName")]
+    public string FileName { get; set; } = string.Empty;
+
+    [JsonPropertyName("createdAtUtc")]
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    [JsonPropertyName("durationSeconds")]
+    public double DurationSeconds { get; set; }
+
+    [JsonPropertyName("sizeBytes")]
+    public long SizeBytes { get; set; }
+
+    [JsonPropertyName("sampleRate")]
+    public int SampleRate { get; set; } = 48000;
+
+    [JsonPropertyName("channels")]
+    public int Channels { get; set; } = 1;
+}
+
+public sealed record PartialRecordingCandidate(
+    string PartialPath,
+    string FileName,
+    long SizeBytes,
+    DateTimeOffset LastModifiedUtc,
+    double EstimatedDurationSeconds);

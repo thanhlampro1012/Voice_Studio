@@ -551,14 +551,17 @@ public sealed class WasapiAudioSession : IAudioSession
                     boardSpan.Clear();
                 }
 
-                var backingGain = masterMute ? 0f : (float)snap.Routing.BackingVolume;
-                var boardGain = masterMute ? 0f : (float)snap.Routing.BoardVolume;
-
                 // Route 1: Monitor = Wet Voice + Backing + Soundboard (per docs/08_CONTRACTS.md)
                 if (_monitorRing is not null)
                 {
                     var monMix = monitorMixBuf.AsSpan(0, frames48k);
-                    MixRouteWithLimiter(wetSpan, backingSpan, hasBacking ? backingGain : 0f, boardSpan, hasBoard ? boardGain : 0f, masterMute, monMix);
+                    RouteMixMatrix.MixMonitorRoute(
+                        wetSpan,
+                        hasBacking ? backingSpan : ReadOnlySpan<float>.Empty,
+                        hasBoard ? boardSpan : ReadOnlySpan<float>.Empty,
+                        snap.Routing,
+                        masterMute,
+                        monMix);
                     monResampler.UpdateDriftFromFillRatio(_monitorRing.FillRatio, targetFillRatio: 0.25);
                     var monOutCount = monResampler.Process(monMix, monitorResampledBuf);
                     if (monOutCount > 0)
@@ -571,9 +574,13 @@ public sealed class WasapiAudioSession : IAudioSession
                 if (_cableRing is not null)
                 {
                     var cabMix = cableMixBuf.AsSpan(0, frames48k);
-                    var cabBackGain = (hasBacking && snap.Routing.BackingToCable) ? backingGain : 0f;
-                    var cabBoardGain = (hasBoard && snap.Routing.BoardToCable) ? boardGain : 0f;
-                    MixRouteWithLimiter(wetSpan, backingSpan, cabBackGain, boardSpan, cabBoardGain, masterMute, cabMix);
+                    RouteMixMatrix.MixCableRoute(
+                        wetSpan,
+                        hasBacking ? backingSpan : ReadOnlySpan<float>.Empty,
+                        hasBoard ? boardSpan : ReadOnlySpan<float>.Empty,
+                        snap.Routing,
+                        masterMute,
+                        cabMix);
                     cableResampler.UpdateDriftFromFillRatio(_cableRing.FillRatio, targetFillRatio: 0.25);
                     var cabOutCount = cableResampler.Process(cabMix, cableResampledBuf);
                     if (cabOutCount > 0)
@@ -587,9 +594,13 @@ public sealed class WasapiAudioSession : IAudioSession
                 if (rec is not null && rec.State == RecordState.Recording)
                 {
                     var recMix = recordMixBuf.AsSpan(0, frames48k);
-                    var recBackGain = (hasBacking && snap.Routing.BackingToRecording) ? backingGain : 0f;
-                    var recBoardGain = (hasBoard && snap.Routing.BoardToRecording) ? boardGain : 0f;
-                    MixRouteWithLimiter(wetSpan, backingSpan, recBackGain, boardSpan, recBoardGain, masterMute, recMix);
+                    RouteMixMatrix.MixRecordRoute(
+                        wetSpan,
+                        hasBacking ? backingSpan : ReadOnlySpan<float>.Empty,
+                        hasBoard ? boardSpan : ReadOnlySpan<float>.Empty,
+                        snap.Routing,
+                        masterMute,
+                        recMix);
                     rec.WriteFrames(recMix);
                 }
 
@@ -646,41 +657,6 @@ public sealed class WasapiAudioSession : IAudioSession
         }
 
         return Math.Round(captureHwMs + dspAlgoMs + blockMs + renderHwMs + ringQueueMs, 1);
-    }
-
-    private static void MixRouteWithLimiter(
-        ReadOnlySpan<float> wetVoice,
-        ReadOnlySpan<float> backing,
-        float backingGain,
-        ReadOnlySpan<float> board,
-        float boardGain,
-        bool masterMute,
-        Span<float> output)
-    {
-        if (masterMute)
-        {
-            output.Clear();
-            return;
-        }
-
-        const float ceiling = RingBufferWaveProvider.SafetyCeilingLinear; // -1 dBFS
-        for (var i = 0; i < output.Length; i++)
-        {
-            var sum = wetVoice[i] + (backing[i] * backingGain) + (board[i] * boardGain);
-            if (!float.IsFinite(sum))
-            {
-                output[i] = 0f;
-                continue;
-            }
-
-            // Soft-shoulder limiter before hard -1 dBFS ceiling so multi-source sums never harsh-clip
-            if (MathF.Abs(sum) > 0.75f)
-            {
-                sum = MathF.Sign(sum) * (0.75f + (ceiling - 0.75f) * MathF.Tanh((MathF.Abs(sum) - 0.75f) / (ceiling - 0.75f)));
-            }
-
-            output[i] = Math.Clamp(sum, -ceiling, ceiling);
-        }
     }
 
     private static void ComputePeakAndRmsDbfs(ReadOnlySpan<float> samples, out float peakDb, out float rmsDb, out int clipSamples)
