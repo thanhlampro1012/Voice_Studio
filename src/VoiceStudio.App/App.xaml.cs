@@ -1,8 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using VoiceStudio.App.Interop;
+using VoiceStudio.App.Services;
 using VoiceStudio.App.ViewModels;
 using VoiceStudio.Audio;
 using VoiceStudio.Core.Audio;
@@ -108,12 +108,13 @@ public partial class App : Application
             settingsPath,
             auxPreview: _auxPreview,
             cableProbe: _cableProbe,
+            soundStore: new SoundClipStore(),
             skipHardwareProbeForSmokeTest: smokeExit);
 
         _viewModel.ThemeRequested += ApplyStudioTheme;
         _viewModel.LanguageChanged += _ => UpdateTrayMenuHeaders(_viewModel);
 
-        if (int.TryParse(tabOverride, out var tabIdx) && tabIdx is >= 0 and <= 4)
+        if (int.TryParse(tabOverride, out var tabIdx) && tabIdx is >= 0 and <= 5)
         {
             _viewModel.SelectedTabIndex = tabIdx;
         }
@@ -159,46 +160,7 @@ public partial class App : Application
         window.Show();
     }
 
-    public void ApplyStudioTheme(string? theme)
-    {
-        var isLight = string.Equals(theme?.Trim(), "light", StringComparison.OrdinalIgnoreCase);
-
-        if (isLight)
-        {
-            SetBrush("BgPrimaryBrush", 0xF4, 0xF5, 0xF6);
-            SetBrush("BgPanelBrush", 0xFF, 0xFF, 0xFF);
-            SetBrush("BgInputBrush", 0xEC, 0xEF, 0xF3);
-            SetBrush("BorderSubtleBrush", 0xD0, 0xD6, 0xDE);
-            SetBrush("TextPrimaryBrush", 0x20, 0x24, 0x2A);
-            SetBrush("TextMutedBrush", 0x54, 0x5E, 0x6B);
-            SetBrush("AccentTealBrush", 0x17, 0x82, 0x73);
-            SetBrush("OnAccentBrush", 0xFF, 0xFF, 0xFF);
-            SetBrush("DangerRedBrush", 0xC9, 0x35, 0x2D);
-            SetBrush("WarningAmberBrush", 0xB0, 0x78, 0x0F);
-            SetBrush("BadgeOffBrush", 0xE2, 0xE6, 0xEC);
-        }
-        else
-        {
-            SetBrush("BgPrimaryBrush", 0x15, 0x17, 0x1A);
-            SetBrush("BgPanelBrush", 0x20, 0x23, 0x28);
-            SetBrush("BgInputBrush", 0x28, 0x2C, 0x34);
-            SetBrush("BorderSubtleBrush", 0x32, 0x38, 0x42);
-            SetBrush("TextPrimaryBrush", 0xE9, 0xED, 0xF0);
-            SetBrush("TextMutedBrush", 0xA2, 0xAB, 0xB5);
-            SetBrush("AccentTealBrush", 0x46, 0xB9, 0xA8);
-            SetBrush("OnAccentBrush", 0x0E, 0x15, 0x14);
-            SetBrush("DangerRedBrush", 0xE5, 0x53, 0x4B);
-            SetBrush("WarningAmberBrush", 0xE5, 0xA9, 0x3C);
-            SetBrush("BadgeOffBrush", 0x2B, 0x30, 0x38);
-        }
-    }
-
-    private void SetBrush(string key, byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        Resources[key] = brush;
-    }
+    public void ApplyStudioTheme(string? theme) => Look.ApplyTheme(Resources, theme);
 
     private void InitializeSystemTray(MainWindow window, MainViewModel vm)
     {

@@ -34,12 +34,12 @@ public sealed class RecordingEntry
         get
         {
             var ts = TimeSpan.FromSeconds(Math.Max(0, DurationSeconds));
-            var durText = $"{(int)ts.TotalMinutes:D2}:{ts.Seconds:D2}.{ts.Milliseconds / 100}";
+            var durText = $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
             var sizeText = SizeBytes >= 1024 * 1024
-                ? $"{SizeBytes / (1024.0 * 1024.0):F2} MiB"
-                : $"{Math.Max(1.0, SizeBytes / 1024.0):F0} KiB";
+                ? $"{SizeBytes / (1024.0 * 1024.0):F1} MB"
+                : $"{Math.Max(1.0, SizeBytes / 1024.0):F0} KB";
             var localTime = CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
-            return $"{durText}  ·  {sizeText}  ·  {SampleRate / 1000} kHz  ·  {localTime}";
+            return $"{durText}, {sizeText}, {localTime}";
         }
     }
 }

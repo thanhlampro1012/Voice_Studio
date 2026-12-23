@@ -51,7 +51,7 @@ public sealed class CableLoopbackProbe
                 SignalDetected: false,
                 PeakDbfs: -120f,
                 RmsDbfs: -120f,
-                MessageVi: "Chưa phát hiện đầu thu cáp ảo (ví dụ: CABLE Output) trên hệ thống. Hãy cài đặt VB-CABLE trước.",
+                MessageVi: "Máy này chưa có dây cáp ảo. Cài VB-CABLE trước đã.",
                 MessageEn: "No Virtual Cable capture endpoint (e.g., CABLE Output) found on this PC. Install VB-CABLE first.");
         }
 
@@ -62,7 +62,7 @@ public sealed class CableLoopbackProbe
                 SignalDetected: false,
                 PeakDbfs: -120f,
                 RmsDbfs: -120f,
-                MessageVi: "Đầu thu cáp ảo đang bị chọn làm Mic đầu vào — hãy chọn Mic thật ở thanh Input trước khi kiểm tra.",
+                MessageVi: "Mic đang chọn lại chính là dây cáp ảo. Chọn mic thật rồi kiểm tra lại.",
                 MessageEn: "Virtual Cable capture is currently selected as Input Mic — choose a real Microphone first.");
         }
 
@@ -85,7 +85,7 @@ public sealed class CableLoopbackProbe
             {
                 return new CableProbeResult(
                     true, false, -120f, -120f,
-                    $"Định dạng đầu thu '{cableCapture.FriendlyName}' không tương thích.",
+                    $"{cableCapture.FriendlyName} dùng định dạng chưa hỗ trợ.",
                     $"Unsupported capture format on '{cableCapture.FriendlyName}'.");
             }
 
@@ -140,23 +140,23 @@ public sealed class CableLoopbackProbe
             return detected
                 ? new CableProbeResult(
                     true, true, peakDb, rmsDb,
-                    $"Xác nhận '{cableCapture.FriendlyName}' ĐÃ NHẬN tín hiệu âm thanh (Đỉnh: {peakDb:F1} dBFS)! Discord/Meet có thể thu tốt.",
+                    $"Tiếng đã tới {cableCapture.FriendlyName}. Discord hay Meet sẽ nghe được.",
                     $"Confirmed '{cableCapture.FriendlyName}' RECEIVED audio signal (Peak: {peakDb:F1} dBFS)! Ready for Discord/Meet.")
                 : new CableProbeResult(
                     true, false, peakDb, rmsDb,
-                    $"Chưa thấy tín hiệu trên '{cableCapture.FriendlyName}' ({peakDb:F0} dBFS). Hãy bật Live + tích Virtual Mic và nói thử vào Mic.",
+                    $"Chưa thấy tiếng ở {cableCapture.FriendlyName}. Bật mic, bật Gửi giọng vào cuộc gọi, rồi vừa nói vừa kiểm tra lại.",
                     $"No signal detected on '{cableCapture.FriendlyName}' ({peakDb:F0} dBFS). Start Live, enable Virtual Mic, and speak into your Mic.");
         }
         catch (OperationCanceledException)
         {
-            return new CableProbeResult(true, false, -120f, -120f, "Đã hủy kiểm tra cáp ảo.", "Virtual cable check cancelled.");
+            return new CableProbeResult(true, false, -120f, -120f, "Đã dừng kiểm tra.", "Virtual cable check cancelled.");
         }
         catch (Exception ex)
         {
             _logger?.Warn($"Virtual cable probe failed: {ex.Message}");
             return new CableProbeResult(
                 true, false, -120f, -120f,
-                $"Không thể mở đầu thu '{cableCapture.FriendlyName}': {ex.Message}",
+                $"Không mở được {cableCapture.FriendlyName}: {ex.Message}",
                 $"Could not open '{cableCapture.FriendlyName}': {ex.Message}");
         }
         finally

@@ -1,0 +1,22 @@
+<Window x:Class="VoiceStudio.App.Views.AskDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Voice Studio"
+        Icon="/VoiceStudio.App;component/Assets/voicestudio.ico"
+        Width="430" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{DynamicResource PanelBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource TextFont}"
+        FontSize="15">
+    <StackPanel Margin="26,20,26,24">
+        <TextBlock x:Name="Heading" FontFamily="{StaticResource DisplayFont}" FontSize="22" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Body" TextWrapping="Wrap" LineHeight="22" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button x:Name="NoBtn" IsCancel="True" IsDefault="True" Margin="0,0,8,0" MinWidth="80"/>
+            <Button x:Name="YesBtn" Style="{StaticResource SolidButton}" Click="OnYes" MinWidth="80"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

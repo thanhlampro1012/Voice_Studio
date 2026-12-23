@@ -129,7 +129,17 @@ try {
                 filesAnalyzed    = $false
                 licenseConcluded = 'CC0-1.0'
                 licenseDeclared  = 'CC0-1.0'
-                comment          = 'Synthesized deterministically first-party studio icon (assets/icons/voicestudio.ico)'
+                comment          = 'First-party icon drawn by VoiceFace.cs (assets/icons/voicestudio.ico)'
+            },
+            [ordered]@{
+                SPDXID           = 'SPDXRef-Package-Fonts'
+                name             = 'Paytone One, K2D'
+                versionInfo      = 'google-fonts'
+                downloadLocation = 'https://github.com/google/fonts'
+                filesAnalyzed    = $false
+                licenseConcluded = 'OFL-1.1'
+                licenseDeclared  = 'OFL-1.1'
+                comment          = 'Embedded in VoiceStudio.App.dll; license texts are shipped in assets/fonts'
             }
         )
     }
@@ -146,6 +156,10 @@ try {
         New-Item -ItemType Directory -Force -Path $iconDestDir | Out-Null
         Copy-Item -Path (Join-Path $repoRoot 'assets/icons/voicestudio.ico') -Destination (Join-Path $iconDestDir 'voicestudio.ico') -Force
         Copy-Item -Path (Join-Path $repoRoot 'assets/icons/PROVENANCE.md') -Destination (Join-Path $iconDestDir 'PROVENANCE.md') -Force
+
+        $fontDestDir = Join-Path $dir 'assets/fonts'
+        New-Item -ItemType Directory -Force -Path $fontDestDir | Out-Null
+        Copy-Item -Path (Join-Path $repoRoot 'src/VoiceStudio.App/Fonts/*-OFL.txt') -Destination $fontDestDir -Force
 
         $pdbs = Get-ChildItem -Path $dir -Recurse -Filter '*.pdb'
         if ($pdbs.Count -gt 0) {

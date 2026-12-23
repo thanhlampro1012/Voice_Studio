@@ -29,7 +29,7 @@ public sealed class TrayIconManager : IDisposable
     private IntPtr _currentIconHandle;
     private ContextMenu? _contextMenu;
     private uint _wmTaskbarCreated;
-    private string _lastTooltip = "Voice Studio — OFF";
+    private string _lastTooltip = "Voice Studio: mic đang tắt";
     private bool _added;
     private bool _disposed;
 
@@ -57,7 +57,7 @@ public sealed class TrayIconManager : IDisposable
         _messageWindow.AddHook(WndProc);
 
         _currentIconHandle = CreateStatusIconHandle(0xFF6B7584); // Slate OFF
-        var data = CreateNotifyData(NifMessage | NifIcon | NifTip, "Voice Studio — OFF");
+        var data = CreateNotifyData(NifMessage | NifIcon | NifTip, "Voice Studio: mic đang tắt");
         _added = Shell_NotifyIconW(NimAdd, ref data);
     }
 
@@ -74,27 +74,27 @@ public sealed class TrayIconManager : IDisposable
         if (recordState == RecordState.Recording)
         {
             argbColor = 0xFFE5534B; // Studio Record Red
-            statusTip = masterMute ? "Voice Studio — RECORDING (MUTED)" : "Voice Studio — LIVE · RECORDING";
+            statusTip = masterMute ? "Voice Studio: đang ghi, đang im lặng" : "Voice Studio: đang ghi";
         }
         else if (masterMute && engineState == EngineState.Live)
         {
             argbColor = 0xFFE5A93C; // Warning Amber Muted
-            statusTip = "Voice Studio — LIVE (MUTED)";
+            statusTip = "Voice Studio: đang im lặng";
         }
         else if (engineState == EngineState.Live)
         {
-            argbColor = 0xFF46B9A8; // Studio Teal Live
-            statusTip = "Voice Studio — LIVE";
+            argbColor = 0xFF2FA37C; // mic đang bật
+            statusTip = "Voice Studio: mic đang bật";
         }
         else if (engineState == EngineState.Error)
         {
             argbColor = 0xFFE5534B;
-            statusTip = "Voice Studio — ERROR (OFF)";
+            statusTip = "Voice Studio: có lỗi, mic đã tắt";
         }
         else
         {
             argbColor = 0xFF6B7584; // Neutral Slate Off
-            statusTip = "Voice Studio — OFF";
+            statusTip = "Voice Studio: mic đang tắt";
         }
 
         var nextIcon = CreateStatusIconHandle(argbColor);

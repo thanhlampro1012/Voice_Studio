@@ -41,6 +41,18 @@ public sealed class RecordingPreviewPlayer : IDisposable
 
     public string? ActiveFilePath { get; private set; }
 
+    /// <summary>Đã phát được bao nhiêu phần của tệp, từ 0 tới 1.</summary>
+    public double Progress
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _reader is { Length: > 0 } reader ? Math.Clamp(reader.Position / (double)reader.Length, 0.0, 1.0) : 0.0;
+            }
+        }
+    }
+
     public bool TryPlay(string wavFilePath, string? monitorEndpointId, bool masterMute, double volume = 0.8)
     {
         Stop();

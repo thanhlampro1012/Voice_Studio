@@ -1,20 +1,22 @@
 using System.Windows;
+using System.Windows.Automation;
 
 namespace VoiceStudio.App.Views;
 
+/// <summary>Hỏi một cái tên.</summary>
 public partial class TextPromptDialog : Window
 {
     private readonly bool _isEnglish;
 
-    public TextPromptDialog(string title, string prompt, string initialValue = "", bool isEnglish = false)
+    public TextPromptDialog(string prompt, string initialValue = "", bool isEnglish = false)
     {
         InitializeComponent();
         _isEnglish = isEnglish;
-        Title = title;
+        Title = "Voice Studio";
         PromptLabel.Text = prompt;
         InputTextBox.Text = initialValue;
-        InputTextBox.SetValue(System.Windows.Automation.AutomationProperties.NameProperty, prompt);
-        CancelBtn.Content = isEnglish ? "Cancel" : "Hủy";
+        AutomationProperties.SetName(InputTextBox, prompt);
+        CancelBtn.Content = isEnglish ? "Cancel" : "Thôi";
         SaveBtn.Content = isEnglish ? "Save" : "Lưu";
         Loaded += (_, _) =>
         {
@@ -27,10 +29,11 @@ public partial class TextPromptDialog : Window
 
     private void OnConfirmClicked(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(InputTextBox.Text))
+        if (ResultText.Length == 0)
         {
-            var msg = _isEnglish ? "Preset name cannot be empty." : "Tên không được để trống.";
-            MessageBox.Show(this, msg, Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            ErrorText.Text = _isEnglish ? "Type a name first." : "Gõ một cái tên đã.";
+            ErrorText.Visibility = Visibility.Visible;
+            InputTextBox.Focus();
             return;
         }
 

@@ -87,7 +87,7 @@ public sealed class WavFileRecorder : IRecorder
             {
                 _state = RecordState.Error;
                 _lastError = AudioErrorCode.DiskFull;
-                _lastErrorMessage = $"Không thể tạo thư mục lưu bản thu: {ex.Message}";
+                _lastErrorMessage = $"Không tạo được thư mục lưu: {ex.Message}";
                 throw;
             }
 
@@ -96,7 +96,7 @@ public sealed class WavFileRecorder : IRecorder
             {
                 _state = RecordState.Error;
                 _lastError = AudioErrorCode.DiskFull;
-                _lastErrorMessage = "Ổ đĩa không đủ dung lượng trống để bắt đầu ghi âm.";
+                _lastErrorMessage = "Ổ đĩa gần hết chỗ, chưa ghi được.";
                 throw new IOException(_lastErrorMessage);
             }
 
@@ -218,7 +218,7 @@ public sealed class WavFileRecorder : IRecorder
             catch (Exception ex)
             {
                 _lastError = AudioErrorCode.DiskFull;
-                _lastErrorMessage = $"Lỗi hoàn tất file WAV: {ex.Message}";
+                _lastErrorMessage = $"Không lưu trọn được bản thu: {ex.Message}";
                 CleanupWorkerHandlesNoLock();
                 _state = RecordState.Error;
                 return Task.FromResult<string?>(null);
@@ -397,7 +397,7 @@ public sealed class WavFileRecorder : IRecorder
                     if (_freeBytesProvider(targetDirectory) < _minFreeDiskBytes)
                     {
                         _lastError = AudioErrorCode.DiskFull;
-                        _lastErrorMessage = "Ổ đĩa sắp đầy! Bản thu đã tự động dừng và lưu an toàn phần đã ghi.";
+                        _lastErrorMessage = "Ổ đĩa sắp đầy nên đã dừng ghi. Phần đã thu vẫn được giữ.";
                         _state = RecordState.Error;
                         _stopWriterRequested = true;
                         break;
@@ -417,7 +417,7 @@ public sealed class WavFileRecorder : IRecorder
             catch (IOException ex)
             {
                 _lastError = AudioErrorCode.DiskFull;
-                _lastErrorMessage = $"Lỗi ghi ổ đĩa (có thể đầy dung lượng): {ex.Message}";
+                _lastErrorMessage = $"Không ghi tiếp được xuống đĩa: {ex.Message}";
                 _state = RecordState.Error;
                 _stopWriterRequested = true;
                 break;

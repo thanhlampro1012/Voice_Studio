@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Windows;
 using NAudio.Wave;
 using VoiceStudio.App.Services;
+using VoiceStudio.App.Views;
 using VoiceStudio.Audio;
 using VoiceStudio.Core.Audio;
 using VoiceStudio.Core.Contracts;
@@ -17,12 +18,11 @@ using VoiceStudio.Storage;
 
 namespace VoiceStudio.App.ViewModels;
 
-public sealed record HotkeyChoice(string Id, string DisplayLabel, HotkeyBinding? Binding)
-{
-    public override string ToString() => DisplayLabel;
-}
-
-public sealed class MainViewModel : ObservableObject, IDisposable
+/// <summary>
+/// Trạng thái chính: mic, thiết bị, giọng đang chọn, nhạc, ghi âm, cài đặt.
+/// Phần nhìn (gương mặt, ô tiếng động, danh sách bản thu, thử giọng) nằm ở MainViewModel.Studio.cs.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly IAudioDeviceService _deviceService;
     private readonly IAudioSession _audioSession;
@@ -43,64 +43,43 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private PresetDefinition? _selectedPreset;
     private bool _isPresetModified;
     private bool _suppressAutoApply;
+    private bool _fillingDevices;
     private int _selectedTabIndex;
 
-    // UI Status & Telemetry
-    private string _statusBadgeText = "OFF — Tắt";
+    private string _statusBadgeText = string.Empty;
     private string _statusBadgeTone = "off";
-    private string _statusBannerMessage = "Sẵn sàng. Microphone đang TẮT — chỉ kích hoạt khi bạn bấm Bắt đầu Live hoặc Nghe thử A/B.";
+    private string _statusBannerMessage = string.Empty;
     private bool _hasErrorBanner;
     private bool _hasSpeakerWarning;
     private bool _hasBluetoothWarning;
     private bool _showOnboardingBanner;
     private bool _reduceMotion;
     private bool _bypass;
-
-    // Meters & Clip Guard
-    private double _inputMeterPercent;
-    private double _outputMeterPercent;
-    private string _inputMeterText = "-∞ dBFS";
-    private string _outputMeterText = "-∞ dBFS";
     private bool _hasClipWarning;
-    private string _clipBadgeText = "CLIP (0)";
-    private string _diagnosticsLine = "Latency: -- ms | Clip: 0 | Underrun: 0 | Overrun: 0";
-    private string _recordingTimerText = "00:00";
+    private string _clipBadgeText = string.Empty;
+    private string _recordingTimerText = "0:00";
 
-    // Singing / LRC
+    // Nhạc và lời
     private LrcDocument _lrcDoc = LrcDocument.Empty;
-    private string _karaokeTrackLabel = "Chưa chọn tệp nhạc nền (.wav / .mp3)";
-    private string _lrcCurrentLine = "Lời bài hát (.lrc tùy chọn) sẽ hiển thị đồng bộ tại đây";
+    private string _karaokeTrackLabel = string.Empty;
+    private string _lrcCurrentLine = string.Empty;
     private string _lrcNextLine = string.Empty;
     private double _karaokePositionSeconds;
     private double _karaokeDurationSeconds = 1.0;
-    private string _karaokeTimeText = "00:00 / 00:00";
+    private string _karaokeTimeText = string.Empty;
     private bool _isUserDraggingSeek;
-    private string _pitchNoteDisplay = "Nốt: -- (Chờ giọng hát có thanh)";
+    private bool _isBuiltInPracticeLoaded;
 
-    // Soundboard progress
-    private double _chimeProgress;
-    private double _clapProgress;
-    private double _beepProgress;
-
-    // Quick Check A/B overlay state
-    private bool _isQuickCheckOpen;
-    private bool _isQuickCheckCountdown;
-    private int _quickCheckCountdownSec;
-    private double _quickCheckProgressSec;
-    private string _quickCheckStatusText = string.Empty;
-    private CancellationTokenSource? _countdownCts;
-
-    // Virtual cable, Internal Receiver Probe & Hotkey status
+    // Dây cáp ảo và phím tắt
     private string _virtualCableSummary = string.Empty;
+    private bool _hasVirtualCable;
     private string _cableProbeStatusText = string.Empty;
     private bool _isProbingCable;
-    private string _hotkeyStatusText = "Phím tắt toàn cục: Đang tắt.";
-    private string _muteHotkeyStatusText = "Phím tắt Tắt tiếng tổng: Đang tắt.";
+    private string _hotkeyStatusText = string.Empty;
+    private string _muteHotkeyStatusText = string.Empty;
     private HotkeyChoice? _selectedHotkeyChoice;
     private HotkeyChoice? _selectedMuteHotkeyChoice;
     private string _recordingDiskSpaceText = string.Empty;
-    private string _activePreviewBannerText = string.Empty;
-    private bool _isBuiltInPracticeLoaded;
     private bool _disposed;
 
     public MainViewModel(
@@ -119,6 +98,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         string settingsFilePath,
         AuxiliaryPreviewMonitor? auxPreview = null,
         CableLoopbackProbe? cableProbe = null,
+        SoundClipStore? soundStore = null,
         bool skipHardwareProbeForSmokeTest = false)
     {
         _deviceService = deviceService;
@@ -130,6 +110,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _quickCheck = quickCheck;
         _auxPreview = auxPreview;
         _cableProbe = cableProbe;
+        _soundStore = soundStore;
         _settingsStore = settingsStore;
         _presetStore = presetStore;
         _recordingIndex = recordingIndex;
@@ -143,54 +124,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _showOnboardingBanner = !_settings.OnboardingCompleted;
         _reduceMotion = _settings.ReduceMotion ?? !SystemParameters.ClientAreaAnimation;
 
-        HotkeyChoices =
-        [
-            new("none", "None / Tắt", null),
-            new("ctrl_shift_l", "Ctrl + Shift + L", new HotkeyBinding { Modifiers = ["Ctrl", "Shift"], Key = "L" }),
-            new("ctrl_alt_v", "Ctrl + Alt + V", new HotkeyBinding { Modifiers = ["Ctrl", "Alt"], Key = "V" }),
-            new("f9", "F9", new HotkeyBinding { Modifiers = [], Key = "F9" })
-        ];
-        MuteHotkeyChoices =
-        [
-            new("none", "None / Tắt", null),
-            new("ctrl_shift_m", "Ctrl + Shift + M", new HotkeyBinding { Modifiers = ["Ctrl", "Shift"], Key = "M" }),
-            new("ctrl_alt_m", "Ctrl + Alt + M", new HotkeyBinding { Modifiers = ["Ctrl", "Alt"], Key = "M" }),
-            new("f10", "F10", new HotkeyBinding { Modifiers = [], Key = "F10" })
-        ];
+        HotkeyChoices = BuildHotkeys("L", "V", "F9");
+        MuteHotkeyChoices = BuildHotkeys("M", "M", "F10");
         _selectedHotkeyChoice = MatchHotkeyChoice(HotkeyChoices, _settings.Hotkey);
         _selectedMuteHotkeyChoice = MatchHotkeyChoice(MuteHotkeyChoices, _settings.MuteHotkey);
 
-        // Wire commands
         ToggleLiveCommand = new RelayCommand(_ => _ = ToggleLiveAsync());
-        ToggleMicTestCommand = new RelayCommand(_ => _ = ToggleMicLevelTestAsync());
         ToggleRecordCommand = new RelayCommand(_ => _ = ToggleRecordingAsync());
         ToggleMasterMuteCommand = new RelayCommand(_ => MasterMute = !MasterMute);
-        ToggleMicMuteCommand = new RelayCommand(_ => MicMute = !MicMute);
         ToggleBypassCommand = new RelayCommand(_ => Bypass = !Bypass);
         EscapeOverlayCommand = new RelayCommand(_ => { if (IsQuickCheckOpen) CloseQuickCheckPanel(); });
         ResetClipCommand = new RelayCommand(_ => ResetClipIndicator());
         RefreshDevicesCommand = new RelayCommand(_ => RefreshDevicesAndHealth());
         DismissOnboardingCommand = new RelayCommand(_ => CompleteAndDismissOnboarding());
-
-        SelectTab0Command = new RelayCommand(_ => SelectedTabIndex = 0);
-        SelectTab1Command = new RelayCommand(_ => SelectedTabIndex = 1);
-        SelectTab2Command = new RelayCommand(_ => SelectedTabIndex = 2);
-        SelectTab3Command = new RelayCommand(_ => SelectedTabIndex = 3);
-        SelectTab4Command = new RelayCommand(_ => SelectedTabIndex = 4);
-
+        SelectTabCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var i)) SelectedTabIndex = i; });
         ResetAllDspCommand = new RelayCommand(_ => ResetVoiceToCurrentPreset());
-        ResetGainCommand = new RelayCommand(_ => InputGainDb = 0.0);
-        ResetPitchCommand = new RelayCommand(_ => PitchSemitones = 0.0);
-        ResetTimbreCommand = new RelayCommand(_ => { AutoFormantKeep = true; TimbreTiltDb = 0.0; });
-        ResetGateCommand = new RelayCommand(_ => GateThresholdDb = -55.0);
-        ResetEqCommand = new RelayCommand(_ => { EqLowDb = 0.0; EqMidDb = 0.0; EqHighDb = 0.0; });
-        ResetCompCommand = new RelayCommand(_ => { CompressorThresholdDb = -18.0; CompressorRatio = 2.0; });
-        ResetEchoCommand = new RelayCommand(_ => { EchoDelayMs = 150.0; EchoFeedback = 0.2; EchoWet = 0.0; });
-        ResetReverbCommand = new RelayCommand(_ => ReverbWet = 0.0);
 
-        TriggerChimeCommand = new RelayCommand(_ => TriggerSoundboard(SoundboardSynthesizer.ChimeId));
-        TriggerClapCommand = new RelayCommand(_ => TriggerSoundboard(SoundboardSynthesizer.ClapId));
-        TriggerBeepCommand = new RelayCommand(_ => TriggerSoundboard(SoundboardSynthesizer.BeepId));
+        TriggerPadCommand = new RelayCommand(p => { if (p is SoundPad pad) TriggerPad(pad); });
+        RemovePadCommand = new RelayCommand(p => { if (p is SoundPad pad) RemovePad(pad); });
         StopSoundboardCommand = new RelayCommand(_ => StopSoundboardAndCheckPreview());
 
         KaraokePlayPauseCommand = new RelayCommand(_ => ToggleKaraokePlayPause());
@@ -198,12 +149,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         LoadPracticeTrackCommand = new RelayCommand(_ => LoadBuiltInPracticeTrack());
 
         OpenQuickCheckCommand = new RelayCommand(_ => OpenQuickCheckPanel());
+        TryVoiceCommand = new RelayCommand(_ => TryVoice());
         CloseQuickCheckCommand = new RelayCommand(_ => CloseQuickCheckPanel());
-        StartQuickCheckCaptureCommand = new RelayCommand(_ => _ = RunQuickCheckCountdownAndCaptureAsync());
         FinishQuickCheckEarlyCommand = new RelayCommand(_ => FinishQuickCheckEarly());
         PlayQuickCheckDryCommand = new RelayCommand(_ => PlayQuickCheck(wet: false));
         PlayQuickCheckWetCommand = new RelayCommand(_ => PlayQuickCheck(wet: true));
-        StopQuickCheckReplayCommand = new RelayCommand(_ => _quickCheck.StopPlaybackOnly());
+
+        CancelConvertCommand = new RelayCommand(_ => SafeGuard.TryCancel(_convertCts));
 
         AutoSelectVirtualCableCommand = new RelayCommand(_ => AutoSelectDetectedVirtualCable());
         ProbeVirtualCableCommand = new RelayCommand(_ => _ = RunVirtualCableProbeAsync());
@@ -219,19 +171,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _quickCheck.StateChanged += (_, _) => DispatchToUi(SyncQuickCheckStatus);
         if (_previewPlayer is not null)
         {
-            _previewPlayer.PlaybackEnded += (_, _) => DispatchToUi(() =>
-            {
-                ActivePreviewBannerText = string.Empty;
-                OnPropertyChanged(nameof(IsPreviewPlaying));
-            });
+            _previewPlayer.PlaybackEnded += (_, _) => DispatchToUi(() => SyncPlayingRow());
         }
         _karaoke.TrackEnded += (_, _) => DispatchToUi(() =>
         {
             _auxPreview?.StopIfIdle();
-            OnPropertyChanged(nameof(KaraokePlayButtonText));
+            OnPropertyChanged(nameof(IsTrackPlaying));
         });
 
         LoadPresets();
+        LoadPads();
         RefreshLocalizedDefaultLabels();
 
         if (!skipHardwareProbeForSmokeTest)
@@ -253,82 +202,61 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<AudioDeviceInfo> CaptureDevices { get; } = [];
     public ObservableCollection<AudioDeviceInfo> RenderDevices { get; } = [];
     public ObservableCollection<PresetDefinition> Presets { get; } = [];
-    public ObservableCollection<RecordingEntry> Recordings { get; } = [];
     public ObservableCollection<PartialRecordingCandidate> PartialRecordings { get; } = [];
-    public ObservableCollection<HealthCheckItem> HealthItems { get; } = [];
+    public ObservableCollection<HealthRow> HealthItems { get; } = [];
     public ObservableCollection<string> VirtualCableSteps { get; } = [];
 
-    public IReadOnlyList<string> MusicalKeys { get; } = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    public IReadOnlyList<string> MusicalScales { get; } = ["chromatic", "major", "minor"];
-    public IReadOnlyList<string> CharacterModes { get; } = ["normal", "robot", "radio"];
-    public IReadOnlyList<string> QualityChoices { get; } = ["balanced", "safe"];
-    public IReadOnlyList<string> ThemeChoices { get; } = ["dark", "light"];
-    public IReadOnlyList<string> LanguageChoices { get; } = ["vi", "en"];
     public IReadOnlyList<HotkeyChoice> HotkeyChoices { get; }
     public IReadOnlyList<HotkeyChoice> MuteHotkeyChoices { get; }
 
-    // Commands
     public RelayCommand ToggleLiveCommand { get; }
-    public RelayCommand ToggleMicTestCommand { get; }
     public RelayCommand ToggleRecordCommand { get; }
     public RelayCommand ToggleMasterMuteCommand { get; }
-    public RelayCommand ToggleMicMuteCommand { get; }
     public RelayCommand ToggleBypassCommand { get; }
     public RelayCommand EscapeOverlayCommand { get; }
     public RelayCommand ResetClipCommand { get; }
     public RelayCommand RefreshDevicesCommand { get; }
     public RelayCommand DismissOnboardingCommand { get; }
-
-    public RelayCommand SelectTab0Command { get; }
-    public RelayCommand SelectTab1Command { get; }
-    public RelayCommand SelectTab2Command { get; }
-    public RelayCommand SelectTab3Command { get; }
-    public RelayCommand SelectTab4Command { get; }
-
+    public RelayCommand SelectTabCommand { get; }
     public RelayCommand ResetAllDspCommand { get; }
-    public RelayCommand ResetGainCommand { get; }
-    public RelayCommand ResetPitchCommand { get; }
-    public RelayCommand ResetTimbreCommand { get; }
-    public RelayCommand ResetGateCommand { get; }
-    public RelayCommand ResetEqCommand { get; }
-    public RelayCommand ResetCompCommand { get; }
-    public RelayCommand ResetEchoCommand { get; }
-    public RelayCommand ResetReverbCommand { get; }
-
-    public RelayCommand TriggerChimeCommand { get; }
-    public RelayCommand TriggerClapCommand { get; }
-    public RelayCommand TriggerBeepCommand { get; }
+    public RelayCommand TriggerPadCommand { get; }
+    public RelayCommand RemovePadCommand { get; }
     public RelayCommand StopSoundboardCommand { get; }
-
     public RelayCommand KaraokePlayPauseCommand { get; }
     public RelayCommand KaraokeStopCommand { get; }
     public RelayCommand LoadPracticeTrackCommand { get; }
-
     public RelayCommand OpenQuickCheckCommand { get; }
+    public RelayCommand TryVoiceCommand { get; }
     public RelayCommand CloseQuickCheckCommand { get; }
-    public RelayCommand StartQuickCheckCaptureCommand { get; }
     public RelayCommand FinishQuickCheckEarlyCommand { get; }
     public RelayCommand PlayQuickCheckDryCommand { get; }
     public RelayCommand PlayQuickCheckWetCommand { get; }
-    public RelayCommand StopQuickCheckReplayCommand { get; }
-
+    public RelayCommand CancelConvertCommand { get; }
     public RelayCommand AutoSelectVirtualCableCommand { get; }
     public RelayCommand ProbeVirtualCableCommand { get; }
     public RelayCommand OpenVbCableWebsiteCommand { get; }
 
+    private string T(string vi, string en) => Strings.IsEnglish ? en : vi;
+
     public int SelectedTabIndex
     {
         get => _selectedTabIndex;
-        set => SetProperty(ref _selectedTabIndex, Math.Clamp(value, 0, 4));
+        set
+        {
+            if (SetProperty(ref _selectedTabIndex, Math.Clamp(value, 0, 5)))
+            {
+                OnTabChanged();
+            }
+        }
     }
 
     public EngineState EngineState => _audioSession.State;
     public bool IsLive => _audioSession.State == EngineState.Live;
     public bool IsRecording => _recorder.State == RecordState.Recording;
-    public bool IsPreviewPlaying => _previewPlayer?.IsPlaying ?? false;
     public string LiveButtonText => IsLive ? Strings.BtnStopLive : Strings.BtnStartLive;
-    public string MicTestButtonText => IsLive ? Strings.BtnTestMicStop : Strings.BtnTestMicStart;
-    public string RecordButtonText => IsRecording ? Strings.BtnStopRecord : Strings.BtnRecord;
+    public string RecordButtonText => IsRecording ? $"{Strings.BtnStopRecord} {RecordingTimerText}" : Strings.BtnRecord;
+    public string WindowTitle => IsRecording ? T("Voice Studio: đang ghi", "Voice Studio: recording")
+        : IsLive ? T("Voice Studio: mic đang bật", "Voice Studio: mic is on") : "Voice Studio";
 
     public string StatusBadgeText
     {
@@ -397,12 +325,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public double InputMeterPercent { get => _inputMeterPercent; private set => SetProperty(ref _inputMeterPercent, value); }
-    public double OutputMeterPercent { get => _outputMeterPercent; private set => SetProperty(ref _outputMeterPercent, value); }
-    public string InputMeterText { get => _inputMeterText; private set => SetProperty(ref _inputMeterText, value); }
-    public string OutputMeterText { get => _outputMeterText; private set => SetProperty(ref _outputMeterText, value); }
-    public string DiagnosticsLine { get => _diagnosticsLine; private set => SetProperty(ref _diagnosticsLine, value); }
-    public string RecordingTimerText { get => _recordingTimerText; private set => SetProperty(ref _recordingTimerText, value); }
+    public string RecordingTimerText
+    {
+        get => _recordingTimerText;
+        private set
+        {
+            if (SetProperty(ref _recordingTimerText, value))
+            {
+                OnPropertyChanged(nameof(RecordButtonText));
+            }
+        }
+    }
 
     // Device & Route properties (with live hot-rebind V-08!)
     public string? SelectedInputEndpointId
@@ -410,7 +343,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.InputEndpointId;
         set
         {
-            if (_settings.InputEndpointId != value)
+            if (!_fillingDevices && _settings.InputEndpointId != value)
             {
                 _settings.InputEndpointId = value;
                 OnPropertyChanged();
@@ -424,7 +357,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.MonitorEndpointId;
         set
         {
-            if (_settings.MonitorEndpointId != value)
+            if (!_fillingDevices && _settings.MonitorEndpointId != value)
             {
                 _settings.MonitorEndpointId = value;
                 OnPropertyChanged();
@@ -438,7 +371,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.VirtualRenderEndpointId;
         set
         {
-            if (_settings.VirtualRenderEndpointId != value)
+            if (!_fillingDevices && _settings.VirtualRenderEndpointId != value)
             {
                 _settings.VirtualRenderEndpointId = value;
                 OnPropertyChanged();
@@ -457,6 +390,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _settings.MonitorEnabled = value;
                 OnPropertyChanged();
                 _ = RebindRouteAndRefreshHealthAsync();
+                RefreshStageCaption();
             }
         }
     }
@@ -491,16 +425,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool MicMute
-    {
-        get => _audioSession.MicMute;
-        set
-        {
-            _audioSession.SetMicMute(value);
-            OnPropertyChanged();
-        }
-    }
-
     public bool Bypass
     {
         get => _bypass;
@@ -509,6 +433,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _bypass, value))
             {
                 _audioSession.SetBypass(value);
+                RefreshStageCaption();
             }
         }
     }
@@ -521,6 +446,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _selectedPreset, value) && value is not null)
             {
                 ApplyPresetVoice(value);
+                ReplayTryIfReady();
             }
         }
     }
@@ -528,7 +454,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool IsPresetModified
     {
         get => _isPresetModified;
-        private set => SetProperty(ref _isPresetModified, value);
+        private set
+        {
+            if (SetProperty(ref _isPresetModified, value))
+            {
+                OnPropertyChanged(nameof(CurrentDescription));
+            }
+        }
     }
 
     public bool CanEditSelectedUserPreset => _selectedPreset is { IsFactory: false };
@@ -633,7 +565,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string CharacterMode
     {
         get => _settings.Voice.CharacterMode ?? "normal";
-        set { _settings.Voice.CharacterMode = value; OnDspChanged(); }
+        set { if (value is not null) { _settings.Voice.CharacterMode = value; OnDspChanged(); } }
     }
 
     // Singing Pitch Correction
@@ -646,13 +578,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string CorrectionKey
     {
         get => _settings.Voice.Correction.Key;
-        set { _settings.Voice.Correction.Key = value; OnDspChanged(); }
+        set { if (value is not null) { _settings.Voice.Correction.Key = value; OnDspChanged(); } }
     }
 
     public string CorrectionScale
     {
         get => _settings.Voice.Correction.Scale;
-        set { _settings.Voice.Correction.Scale = value; OnDspChanged(); }
+        set { if (value is not null) { _settings.Voice.Correction.Scale = value; OnDspChanged(); } }
     }
 
     public double CorrectionStrength
@@ -666,8 +598,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.Voice.Correction.RetuneMs;
         set { _settings.Voice.Correction.RetuneMs = Math.Round(Math.Clamp(value, 30.0, 250.0), 0); OnDspChanged(); }
     }
-
-    public string PitchNoteDisplay { get => _pitchNoteDisplay; private set => SetProperty(ref _pitchNoteDisplay, value); }
 
     // Routing Volumes & Flags
     public double MonitorVolume
@@ -712,11 +642,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         set { _settings.Routing.BoardToRecording = value; ApplyRoutingChange(); }
     }
 
-    // Karaoke properties
+    // Nhạc
+    public bool IsTrackLoaded => _karaoke.IsLoaded;
+    public bool IsTrackPlaying => _karaoke.IsPlaying;
     public string KaraokeTrackLabel { get => _karaokeTrackLabel; private set => SetProperty(ref _karaokeTrackLabel, value); }
-    public string KaraokePlayButtonText => _karaoke.IsPlaying
-        ? (Strings.IsEnglish ? "⏸ Pause Track" : "⏸ Tạm dừng")
-        : (Strings.IsEnglish ? "▶ Play Backing" : "▶ Phát nhạc nền");
     public string LrcCurrentLine { get => _lrcCurrentLine; private set => SetProperty(ref _lrcCurrentLine, value); }
     public string LrcNextLine { get => _lrcNextLine; private set => SetProperty(ref _lrcNextLine, value); }
 
@@ -744,39 +673,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public double ChimeProgress { get => _chimeProgress; private set => SetProperty(ref _chimeProgress, value); }
-    public double ClapProgress { get => _clapProgress; private set => SetProperty(ref _clapProgress, value); }
-    public double BeepProgress { get => _beepProgress; private set => SetProperty(ref _beepProgress, value); }
-
-    // Recordings & Virtual Cable
     public string EffectiveRecordingDirectory =>
         string.IsNullOrWhiteSpace(_settings.RecordingDirectory)
             ? RecordingIndexStore.GetDefaultRecordingDirectory()
             : _settings.RecordingDirectory!;
 
     public bool HasPartialRecordings => PartialRecordings.Count > 0;
-    public bool HasNoRecordings => Recordings.Count == 0;
     public string RecordingDiskSpaceText { get => _recordingDiskSpaceText; private set => SetProperty(ref _recordingDiskSpaceText, value); }
-    public string ActivePreviewBannerText { get => _activePreviewBannerText; private set => SetProperty(ref _activePreviewBannerText, value); }
-    public bool HasActivePreviewBanner => !string.IsNullOrWhiteSpace(_activePreviewBannerText);
     public string VirtualCableSummary { get => _virtualCableSummary; private set => SetProperty(ref _virtualCableSummary, value); }
+    public bool HasVirtualCable { get => _hasVirtualCable; private set => SetProperty(ref _hasVirtualCable, value); }
     public string CableProbeStatusText { get => _cableProbeStatusText; private set => SetProperty(ref _cableProbeStatusText, value); }
     public bool IsProbingCable { get => _isProbingCable; private set => SetProperty(ref _isProbingCable, value); }
 
-    // Quick Check A/B properties
-    public bool IsQuickCheckOpen { get => _isQuickCheckOpen; private set => SetProperty(ref _isQuickCheckOpen, value); }
-    public bool IsQuickCheckCapturing => _quickCheck.State == QuickCheckState.Capturing || _isQuickCheckCountdown;
-    public bool IsQuickCheckReady => _quickCheck.HasSampleReady && !_isQuickCheckCountdown && _quickCheck.State != QuickCheckState.Capturing;
-    public double QuickCheckProgressSec { get => _quickCheckProgressSec; private set => SetProperty(ref _quickCheckProgressSec, value); }
-    public string QuickCheckStatusText { get => _quickCheckStatusText; private set => SetProperty(ref _quickCheckStatusText, value); }
-
-    // App Settings Tab
     public string Quality
     {
         get => _settings.Quality;
         set
         {
-            if (_settings.Quality != value)
+            if (value is not null && _settings.Quality != value)
             {
                 _settings.Quality = value;
                 OnPropertyChanged();
@@ -790,7 +704,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.Theme;
         set
         {
-            if (_settings.Theme != value)
+            if (value is not null && _settings.Theme != value)
             {
                 _settings.Theme = value;
                 OnPropertyChanged();
@@ -805,18 +719,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _settings.Language;
         set
         {
-            if (_settings.Language != value)
+            if (value is not null && _settings.Language != value)
             {
                 _settings.Language = value;
                 Strings.SetLanguage(value);
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(LiveButtonText));
-                OnPropertyChanged(nameof(MicTestButtonText));
-                OnPropertyChanged(nameof(RecordButtonText));
-                OnPropertyChanged(nameof(KaraokePlayButtonText));
                 RefreshLocalizedDefaultLabels();
                 RefreshDevicesAndHealth();
+                RefreshRecordingsAndPartials();
+                RebuildVoices();
+                LoadPads();
                 SyncEngineStatus();
+                OnPropertyChanged(string.Empty);
                 SaveSettingsQuietly();
                 LanguageChanged?.Invoke(value);
             }
@@ -893,7 +806,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public string VersionAboutLine =>
-        $"Voice Studio {Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "0.9.8-rc.3"} · Native .NET 10 LTS WPF x64 · 100% Offline · Zero Cloud · Zero Telemetry · Alt+1..5 Tabs · Ctrl+B Bypass.";
+        $"Voice Studio {Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion?.Split('+')[0] ?? "1.0.0"}";
 
     public AppSettings CurrentSettings => _settings;
 
@@ -902,60 +815,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (IsLive)
         {
             var m = _audioSession.CurrentMeter;
-            InputMeterPercent = DbToPercent(m.InputPeakDbfs);
-            OutputMeterPercent = DbToPercent(m.OutputPeakDbfs);
-            InputMeterText = FormatDb(m.InputPeakDbfs);
-            OutputMeterText = FormatDb(m.OutputPeakDbfs);
+            FaceLevel = ToMouth(m.OutputPeakDbfs);
+            ClipBadgeText = m.ClipCount > 0 ? T($"Nói hơi to, đã ghìm {m.ClipCount} lần. Lùi mic ra một chút.", $"A bit loud, held back {m.ClipCount} times. Move the mic away a little.") : string.Empty;
             HasClipWarning = m.ClipCount > 0;
-            ClipBadgeText = $"CLIP ({m.ClipCount}) ✕";
-
-            DiagnosticsLine = Strings.IsEnglish
-                ? $"Est. Latency: {m.LatencyMs:F0} ms | Mode: {_settings.Quality.ToUpperInvariant()} | Clip: {m.ClipCount} | Underrun: {m.UnderrunCount} | Overrun: {m.OverrunCount}"
-                : $"Độ trễ ước tính: {m.LatencyMs:F0} ms | Chế độ: {_settings.Quality.ToUpperInvariant()} | Clip: {m.ClipCount} | Underrun: {m.UnderrunCount} | Overrun: {m.OverrunCount}";
-
-            var pt = _audioSession.CurrentPitch;
-            if (pt.IsVoiced)
-            {
-                PitchNoteDisplay = Strings.IsEnglish
-                    ? $"Detected Note: {pt.DetectedNoteName} ({pt.DetectedFrequencyHz:F0} Hz, {pt.CentsError:+0;-0}c) -> Shift {pt.AppliedShiftSemitones:+0.00;-0.00} st"
-                    : $"Nốt phát hiện: {pt.DetectedNoteName} ({pt.DetectedFrequencyHz:F0} Hz, {pt.CentsError:+0;-0}c) → Bù {pt.AppliedShiftSemitones:+0.00;-0.00} st";
-            }
-            else
-            {
-                PitchNoteDisplay = _settings.Voice.Correction.Enabled
-                    ? (Strings.IsEnglish ? "Note: Natural / Unvoiced (Safe Bypass)" : "Nốt: Tự nhiên / Vô thanh (Bypass an toàn)")
-                    : (Strings.IsEnglish ? "Pitch Correction: OFF" : "Chỉnh cao độ (Pitch Correction): Đang TẮT");
-            }
+            PollPitch();
         }
         else
         {
             _auxPreview?.StopIfIdle();
             HasClipWarning = false;
-
-            if (_quickCheck.State == QuickCheckState.Capturing)
+            FaceLevel = _quickCheck.State switch
             {
-                InputMeterPercent = DbToPercent(_quickCheck.LastInputPeakDbfs);
-                InputMeterText = FormatDb(_quickCheck.LastInputPeakDbfs);
-                OutputMeterPercent = 0;
-                OutputMeterText = "-∞ dBFS";
-            }
-            else
-            {
-                InputMeterPercent = 0;
-                OutputMeterPercent = 0;
-                InputMeterText = "-∞ dBFS";
-                OutputMeterText = "-∞ dBFS";
-            }
+                QuickCheckState.Capturing => ToMouth(_quickCheck.LastInputPeakDbfs),
+                QuickCheckState.PlayingDry or QuickCheckState.PlayingWet => Math.Min(1, _quickCheck.ReplayLevel * 1.7),
+                _ => PlayingRowLevel()
+            };
         }
 
         if (IsRecording)
         {
-            var dur = _recorder.RecordedDuration;
-            RecordingTimerText = $"{(int)dur.TotalMinutes:D2}:{dur.Seconds:D2}";
-        }
-        else
-        {
-            RecordingTimerText = "00:00";
+            RecordingTimerText = FormatTime(_recorder.RecordedDuration);
         }
 
         if (_karaoke.IsLoaded)
@@ -968,19 +847,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _karaokePositionSeconds = pos.TotalSeconds;
                 OnPropertyChanged(nameof(KaraokePositionSeconds));
             }
-            KaraokeTimeText = $"{FormatTime(pos)} / {FormatTime(tot)}";
+            KaraokeTimeText = T($"{FormatTime(pos)} trên {FormatTime(tot)}", $"{FormatTime(pos)} of {FormatTime(tot)}");
 
             if (_lrcDoc.Lines.Count > 0)
             {
                 var lookup = _lrcDoc.GetActiveLineAt(pos);
-                LrcCurrentLine = lookup.CurrentLine?.Text ?? "♪ ...";
+                LrcCurrentLine = lookup.CurrentLine?.Text ?? T("Chuẩn bị…", "Get ready…");
                 LrcNextLine = lookup.NextLine?.Text ?? string.Empty;
             }
         }
 
-        ChimeProgress = _soundboard.GetClipProgress(SoundboardSynthesizer.ChimeId) * 100.0;
-        ClapProgress = _soundboard.GetClipProgress(SoundboardSynthesizer.ClapId) * 100.0;
-        BeepProgress = _soundboard.GetClipProgress(SoundboardSynthesizer.BeepId) * 100.0;
+        foreach (var pad in Pads)
+        {
+            pad.Progress = _soundboard.GetClipProgress(pad.Id);
+        }
+        SyncPlayingRow();
     }
 
     public async Task ToggleLiveAsync()
@@ -1013,25 +894,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public async Task ToggleMicLevelTestAsync()
-    {
-        if (IsLive)
-        {
-            await ToggleLiveAsync();
-            return;
-        }
-
-        // Start safe meter-only input check (ensures Monitor & Virtual Cable are OFF during onboarding step 2)
-        _settings.MonitorEnabled = false;
-        _settings.VirtualRouteEnabled = false;
-        OnPropertyChanged(nameof(MonitorEnabled));
-        OnPropertyChanged(nameof(VirtualRouteEnabled));
-        _auxPreview?.Stop();
-        await _audioSession.StartAsync(_settings, CancellationToken.None);
-        SyncEngineStatus();
-        RefreshDevicesAndHealth();
-    }
-
     public async Task ToggleRecordingAsync()
     {
         if (IsRecording)
@@ -1043,25 +905,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (!IsLive)
         {
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Click 'Start Live' first before recording a WAV file."
-                : "Hãy bấm 'Bắt đầu Live' trước khi Ghi âm WAV.";
-            return;
+            // Bấm Ghi âm nghĩa là muốn thu ngay, nên bật mic luôn thay vì bắt bấm hai lần.
+            await ToggleLiveAsync();
+            if (!IsLive)
+            {
+                return;
+            }
         }
 
         try
         {
+            RecordingTimerText = "0:00";
             await _recorder.StartRecordingAsync(EffectiveRecordingDirectory, WasapiAudioSession.CanonicalSampleRate, 1, CancellationToken.None);
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Recording WAV to: {EffectiveRecordingDirectory}"
-                : $"Đang ghi âm vào thư mục: {EffectiveRecordingDirectory}";
             SyncEngineStatus();
         }
         catch (Exception ex)
         {
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Cannot start recording: {ex.Message}"
-                : $"Không thể bắt đầu ghi âm: {ex.Message}";
+            StatusBannerMessage = T($"Chưa ghi được: {ex.Message}", $"Could not record: {ex.Message}");
             HasErrorBanner = true;
         }
     }
@@ -1071,39 +931,44 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var wavPath = await _recorder.FinalizeAsync(CancellationToken.None);
         if (!string.IsNullOrWhiteSpace(wavPath) && File.Exists(wavPath))
         {
-            var info = new FileInfo(wavPath);
-            var durationSec = Math.Max(0.1, (info.Length - 44L) / 96000.0);
-            var sr = 48000;
-            var ch = 1;
-
-            try
-            {
-                using var wfReader = new WaveFileReader(wavPath);
-                durationSec = wfReader.TotalTime.TotalSeconds;
-                sr = wfReader.WaveFormat.SampleRate;
-                ch = wfReader.WaveFormat.Channels;
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn($"Fallback duration calculation for '{info.Name}': {ex.Message}");
-            }
-
-            _recordingIndex.AddEntry(new RecordingEntry
-            {
-                Id = Guid.NewGuid().ToString("D"),
-                FilePath = info.FullName,
-                FileName = info.Name,
-                CreatedAtUtc = DateTimeOffset.UtcNow,
-                DurationSeconds = Math.Round(durationSec, 2),
-                SizeBytes = info.Length,
-                SampleRate = sr,
-                Channels = ch
-            });
-            RefreshRecordingsAndPartials();
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Saved WAV recording: {info.Name}"
-                : $"Đã lưu bản thu WAV: {info.Name}";
+            var entry = IndexWav(wavPath);
+            StatusBannerMessage = T($"Đã lưu {RecordingRow.TitleOf(entry, false)}.", $"Saved {RecordingRow.TitleOf(entry, true)}.");
         }
+    }
+
+    private RecordingEntry IndexWav(string wavPath)
+    {
+        var info = new FileInfo(wavPath);
+        var durationSec = Math.Max(0.1, (info.Length - 44L) / 96000.0);
+        var sr = 48000;
+        var ch = 1;
+
+        try
+        {
+            using var wfReader = new WaveFileReader(wavPath);
+            durationSec = wfReader.TotalTime.TotalSeconds;
+            sr = wfReader.WaveFormat.SampleRate;
+            ch = wfReader.WaveFormat.Channels;
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"Fallback duration calculation for '{info.Name}': {ex.Message}");
+        }
+
+        var entry = new RecordingEntry
+        {
+            Id = Guid.NewGuid().ToString("D"),
+            FilePath = info.FullName,
+            FileName = info.Name,
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+            DurationSeconds = Math.Round(durationSec, 2),
+            SizeBytes = info.Length,
+            SampleRate = sr,
+            Channels = ch
+        };
+        _recordingIndex.AddEntry(entry);
+        RefreshRecordingsAndPartials();
+        return entry;
     }
 
     public void RefreshDevicesAndHealth()
@@ -1111,11 +976,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var captures = _deviceService.EnumerateDevices(AudioDeviceFlow.Capture);
         var renders = _deviceService.EnumerateDevices(AudioDeviceFlow.Render);
 
-        CaptureDevices.Clear();
-        foreach (var c in captures) CaptureDevices.Add(c);
-
-        RenderDevices.Clear();
-        foreach (var r in renders) RenderDevices.Add(r);
+        // Hộp chọn trả về "không chọn gì" khi danh sách bị làm trống. Bỏ qua lúc đó, nếu không máy sẽ quên thiết bị người dùng đã chọn.
+        _fillingDevices = true;
+        Refill(CaptureDevices, captures);
+        Refill(RenderDevices, renders);
+        _fillingDevices = false;
+        OnPropertyChanged(nameof(SelectedInputEndpointId));
+        OnPropertyChanged(nameof(SelectedMonitorEndpointId));
+        OnPropertyChanged(nameof(SelectedVirtualRenderEndpointId));
 
         if (string.IsNullOrWhiteSpace(_settings.InputEndpointId))
         {
@@ -1140,31 +1008,36 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         var cableDiag = VirtualCableAdvisor.Inspect(captures, renders);
+        HasVirtualCable = cableDiag.IsVirtualCableDetected;
+        if (string.IsNullOrWhiteSpace(_settings.VirtualRenderEndpointId) && cableDiag.RecommendedRenderEndpoint is { } cable)
+        {
+            _settings.VirtualRenderEndpointId = cable.EndpointId;
+            OnPropertyChanged(nameof(SelectedVirtualRenderEndpointId));
+        }
         VirtualCableSummary = Strings.IsEnglish
             ? (cableDiag.IsVirtualCableDetected
-                ? $"Detected Virtual Cable: {cableDiag.RecommendedRenderEndpoint?.FriendlyName}"
-                : "No Virtual Audio Cable installed — Local recording, Karaoke, Soundboard, and Quick Check A/B work 100%.")
+                ? $"Found a virtual cable: {cableDiag.RecommendedRenderEndpoint?.FriendlyName}"
+                : "There is no virtual cable on this computer yet.")
             : cableDiag.StatusSummaryVi;
 
         VirtualCableSteps.Clear();
-        if (Strings.IsEnglish)
+        string[] english = cableDiag.IsVirtualCableDetected
+            ?
+            [
+                "Turn on Send my voice to the call above.",
+                $"In Discord, Meet or Zoom, open the audio settings and pick {cableDiag.MatchingCaptureEndpoint?.FriendlyName ?? "CABLE Output"} as the microphone.",
+                "Leave the default Windows speakers and mic as they are.",
+                "Press Turn mic on and say something."
+            ]
+            :
+            [
+                "Get VB-CABLE for free from the people who make it. It is separate software and does not come with Voice Studio.",
+                "Unzip it, install it, and restart if it asks.",
+                "Open Voice Studio again and come back to this page. The rest will be here."
+            ];
+        foreach (var step in Strings.IsEnglish ? english : cableDiag.SetupStepsVi)
         {
-            if (cableDiag.IsVirtualCableDetected)
-            {
-                var capName = cableDiag.MatchingCaptureEndpoint?.FriendlyName ?? "CABLE Output";
-                VirtualCableSteps.Add($"1. Enable 'Virtual Mic Route' above and choose '{cableDiag.RecommendedRenderEndpoint?.FriendlyName}'.");
-                VirtualCableSteps.Add($"2. In Discord / Google Meet -> Audio Settings -> pick Microphone '{capName}'.");
-                VirtualCableSteps.Add("3. Keep Windows default speakers/mic unchanged, then click Start Live.");
-            }
-            else
-            {
-                VirtualCableSteps.Add($"1. To use processed voice in Discord/Meet, download a signed driver from {cableDiag.OfficialVendorUrl}");
-                VirtualCableSteps.Add("2. Install per vendor instructions, click Refresh, and select 'CABLE Input'.");
-            }
-        }
-        else
-        {
-            foreach (var step in cableDiag.SetupStepsVi) VirtualCableSteps.Add(step);
+            VirtualCableSteps.Add(step);
         }
 
         var health = AudioHealthCheckService.Evaluate(
@@ -1178,21 +1051,34 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             isEn: Strings.IsEnglish);
 
         HealthItems.Clear();
-        foreach (var item in health.Items) HealthItems.Add(item);
+        foreach (var item in health.Items)
+        {
+            HealthItems.Add(new HealthRow(item.GetTitle(Strings.IsEnglish), item.GetStatus(Strings.IsEnglish), item.GetGuidance(Strings.IsEnglish), item.Severity));
+        }
 
         var inDev = captures.FirstOrDefault(c => c.EndpointId == _settings.InputEndpointId);
         var monDev = renders.FirstOrDefault(r => r.EndpointId == _settings.MonitorEndpointId);
         HasSpeakerWarning = _settings.MonitorEnabled && monDev is { IsLikelySpeaker: true };
         HasBluetoothWarning = (inDev is { IsLikelyBluetooth: true }) || (_settings.MonitorEnabled && monDev is { IsLikelyBluetooth: true });
+        RefreshStageCaption();
+    }
+
+    private static void Refill(ObservableCollection<AudioDeviceInfo> target, IReadOnlyList<AudioDeviceInfo> source)
+    {
+        if (target.SequenceEqual(source))
+        {
+            return;
+        }
+        target.Clear();
+        foreach (var device in source)
+        {
+            target.Add(device);
+        }
     }
 
     public void RefreshRecordingsAndPartials()
     {
-        Recordings.Clear();
-        foreach (var rec in _recordingIndex.LoadEntries())
-        {
-            Recordings.Add(rec);
-        }
+        RebuildRows();
 
         PartialRecordings.Clear();
         foreach (var part in _recordingIndex.ScanPartialFiles(EffectiveRecordingDirectory))
@@ -1200,7 +1086,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             PartialRecordings.Add(part);
         }
         OnPropertyChanged(nameof(HasPartialRecordings));
-        OnPropertyChanged(nameof(HasNoRecordings));
         OnPropertyChanged(nameof(EffectiveRecordingDirectory));
         UpdateRecordingDiskSpaceLabel();
     }
@@ -1215,10 +1100,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 var drive = new DriveInfo(root);
                 if (drive.IsReady)
                 {
-                    var freeGiB = drive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
-                    RecordingDiskSpaceText = Strings.IsEnglish
-                        ? $"Free disk space ({drive.Name.TrimEnd('\\')}): {freeGiB:F1} GiB"
-                        : $"Dung lượng trống ({drive.Name.TrimEnd('\\')}): {freeGiB:F1} GiB";
+                    // 48 kHz, 16-bit, một kênh: khoảng 5,5 MB mỗi phút.
+                    var hours = drive.AvailableFreeSpace / (96000.0 * 3600.0);
+                    RecordingDiskSpaceText = hours > 99
+                        ? T("Ổ đĩa còn chỗ cho hơn 99 giờ thu.", "Room for more than 99 hours of recording.")
+                        : T($"Ổ đĩa còn chỗ cho khoảng {hours:0.#} giờ thu.", $"Room for about {hours:0.#} hours of recording.");
                     return;
                 }
             }
@@ -1244,7 +1130,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _audioSession.ResetClipCounter();
         HasClipWarning = false;
-        ClipBadgeText = "CLIP (0)";
+        ClipBadgeText = string.Empty;
+        RefreshStageCaption();
     }
 
     public string BuildRedactedDiagnosticsText()
@@ -1267,7 +1154,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             cableDiag.IsVirtualCableDetected);
     }
 
-    // Preset Operations
+    // Giọng
     public void LoadPresets(string? selectId = null)
     {
         var all = _presetStore.LoadAll();
@@ -1280,6 +1167,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _suppressAutoApply = true;
         _selectedPreset = match;
+        RebuildVoices();
         OnPropertyChanged(nameof(SelectedPreset));
         OnPropertyChanged(nameof(CanEditSelectedUserPreset));
         _suppressAutoApply = false;
@@ -1290,7 +1178,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var newPreset = new PresetDefinition(
             Id: Guid.NewGuid().ToString("D"),
             Name: name,
-            Description: Strings.IsEnglish ? "User custom preset" : "Preset cá nhân",
+            Description: T("Giọng bạn tự làm.", "A voice you made."),
             IsFactory: false,
             Voice: _settings.Voice.Clone());
 
@@ -1299,14 +1187,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IsPresetModified = false;
         SaveSettingsQuietly();
         LoadPresets(newPreset.Id);
-        StatusBannerMessage = Strings.IsEnglish ? $"Saved preset: {newPreset.Name}" : $"Đã lưu Preset mới: {newPreset.Name}";
+        StatusBannerMessage = T($"Đã lưu giọng {newPreset.Name}.", $"Saved {newPreset.Name}.");
     }
 
     public void DuplicateCurrentPreset()
     {
-        var baseName = _selectedPreset?.Name ?? "Preset";
-        var suffix = Strings.IsEnglish ? " (Copy)" : " (Bản sao)";
-        var copyName = $"{baseName}{suffix}";
+        var copyName = $"{CurrentName}{T(" (bản sao)", " (copy)")}";
         if (copyName.Length > 64) copyName = copyName[..64];
         SaveNewUserPreset(copyName);
     }
@@ -1319,7 +1205,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _presetStore.SaveUserPreset(updated);
         IsPresetModified = false;
         LoadPresets(updated.Id);
-        StatusBannerMessage = Strings.IsEnglish ? $"Renamed preset to: {newName}" : $"Đã đổi tên Preset thành: {newName}";
     }
 
     public void DeleteSelectedUserPreset()
@@ -1331,7 +1216,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _settings.PresetId = FactoryPresets.CleanId;
             LoadPresets(FactoryPresets.CleanId);
             if (_selectedPreset is not null) ApplyPresetVoice(_selectedPreset);
-            StatusBannerMessage = Strings.IsEnglish ? $"Deleted preset: {current.Name}" : $"Đã xóa Preset: {current.Name}";
+            StatusBannerMessage = T($"Đã xóa giọng {current.Name}.", $"Deleted {current.Name}.");
         }
     }
 
@@ -1341,144 +1226,90 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var imported = _presetStore.ImportPresetFromJson(json);
         LoadPresets(imported.Id);
         ApplyPresetVoice(imported);
-        StatusBannerMessage = Strings.IsEnglish ? $"Imported preset: {imported.Name}" : $"Đã nhập Preset: {imported.Name}";
+        StatusBannerMessage = T($"Đã thêm giọng {imported.Name}.", $"Added {imported.Name}.");
     }
 
     public void ExportCurrentPresetFile(string filePath)
     {
         var current = new PresetDefinition(
             Id: _selectedPreset?.Id ?? Guid.NewGuid().ToString("D"),
-            Name: _selectedPreset?.Name ?? "Voice Studio Preset",
-            Description: _selectedPreset?.Description ?? "Exported Voice Studio Preset",
+            Name: _selectedPreset?.Name ?? "Voice Studio",
+            Description: _selectedPreset?.Description ?? string.Empty,
             IsFactory: false,
             Voice: _settings.Voice.Clone());
-        var json = _presetStore.ExportPresetToJson(current);
-        File.WriteAllText(filePath, json);
-        StatusBannerMessage = Strings.IsEnglish
-            ? $"Exported preset to: {Path.GetFileName(filePath)}"
-            : $"Đã xuất Preset ra tệp: {Path.GetFileName(filePath)}";
+        File.WriteAllText(filePath, _presetStore.ExportPresetToJson(current));
+        StatusBannerMessage = T($"Đã lưu giọng ra tệp {Path.GetFileName(filePath)}.", $"Saved the voice to {Path.GetFileName(filePath)}.");
     }
 
-    // Karaoke File Loading
+    // Nhạc và lời
     public void LoadKaraokeTrackFile(string filePath)
     {
-        _isBuiltInPracticeLoaded = false;
-        if (_karaoke.TryLoadTrack(filePath, out var err))
-        {
-            KaraokeTrackLabel = $"{_karaoke.LoadedTrackTitle} ({FormatTime(_karaoke.TotalDuration)})";
-            KaraokeDurationSeconds = Math.Max(1.0, _karaoke.TotalDuration.TotalSeconds);
-            KaraokePositionSeconds = 0;
-            KaraokeTimeText = $"00:00 / {FormatTime(_karaoke.TotalDuration)}";
-
-            var siblingLrc = Path.ChangeExtension(filePath, ".lrc");
-            if (File.Exists(siblingLrc))
-            {
-                LoadLrcFile(siblingLrc);
-            }
-            else
-            {
-                _lrcDoc = LrcDocument.Empty;
-                LrcCurrentLine = Strings.IsEnglish
-                    ? "Track loaded. You can optionally load a matching .lrc lyrics file."
-                    : "Đã nạp nhạc nền. Bạn có thể nạp thêm tệp lời .lrc tùy chọn.";
-                LrcNextLine = string.Empty;
-            }
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Loaded Karaoke track: {Path.GetFileName(filePath)}"
-                : $"Đã nạp nhạc nền Karaoke: {Path.GetFileName(filePath)}";
-        }
-        else
+        if (!_karaoke.TryLoadTrack(filePath, out var err))
         {
             StatusBannerMessage = err;
-            HasErrorBanner = true;
+            return;
         }
-        OnPropertyChanged(nameof(KaraokePlayButtonText));
+
+        _isBuiltInPracticeLoaded = false;
+        _lrcDoc = LrcDocument.Empty;
+        LrcCurrentLine = T("Bài này chưa có lời. Bấm Mở lời nếu bạn có tệp LRC.", "No lyrics for this one. Press Open lyrics if you have an LRC file.");
+        LrcNextLine = string.Empty;
+        AfterTrackLoaded();
+
+        var siblingLrc = Path.ChangeExtension(filePath, ".lrc");
+        if (File.Exists(siblingLrc))
+        {
+            LoadLrcFile(siblingLrc);
+        }
     }
 
     public void LoadBuiltInPracticeTrack()
     {
         var bundle = VocalPracticeTrackSynthesizer.CreateCMajorPracticeBundle();
-        var title = Strings.IsEnglish
-            ? "Built-in C Major Vocal Practice (C – G – Am – F)"
-            : "Nhạc đệm luyện thanh C Major (Đô – Sol – La thứ – Fa)";
-
-        if (_karaoke.TryLoadSynthesizedTrack(title, bundle.Samples48kMono, out var err))
-        {
-            _isBuiltInPracticeLoaded = true;
-            _lrcDoc = Strings.IsEnglish ? bundle.LyricsEn : bundle.LyricsVi;
-            KaraokeTrackLabel = $"{_karaoke.LoadedTrackTitle} ({FormatTime(_karaoke.TotalDuration)})";
-            KaraokeDurationSeconds = Math.Max(1.0, _karaoke.TotalDuration.TotalSeconds);
-            KaraokePositionSeconds = 0;
-            KaraokeTimeText = $"00:00 / {FormatTime(_karaoke.TotalDuration)}";
-            LrcCurrentLine = _lrcDoc.Lines.FirstOrDefault()?.Text ?? string.Empty;
-            LrcNextLine = _lrcDoc.Lines.Skip(1).FirstOrDefault()?.Text ?? string.Empty;
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Loaded 100% synthesized C Major practice track + synchronized LRC. Tip: set Root Key = C, Scale = major!"
-                : "Đã nạp nhạc đệm luyện thanh C Major + lời LRC đồng bộ (100% tổng hợp offline). Gợi ý: chọn Khóa C, thang âm major!";
-        }
-        else
+        if (!_karaoke.TryLoadSynthesizedTrack(T("Nhạc tập hát, tông Đô trưởng", "Practice tune in C major"), bundle.Samples48kMono, out var err))
         {
             StatusBannerMessage = err;
-            HasErrorBanner = true;
+            return;
         }
-        OnPropertyChanged(nameof(KaraokePlayButtonText));
+
+        _isBuiltInPracticeLoaded = true;
+        _lrcDoc = Strings.IsEnglish ? bundle.LyricsEn : bundle.LyricsVi;
+        LrcCurrentLine = _lrcDoc.Lines.FirstOrDefault()?.Text ?? string.Empty;
+        LrcNextLine = _lrcDoc.Lines.Skip(1).FirstOrDefault()?.Text ?? string.Empty;
+        // Nhạc tập ở Đô trưởng nên dòng kẻ nốt cũng chuyển theo luôn.
+        CorrectionKey = "C";
+        CorrectionScale = "major";
+        AfterTrackLoaded();
+    }
+
+    private void AfterTrackLoaded()
+    {
+        KaraokeTrackLabel = _karaoke.LoadedTrackTitle ?? string.Empty;
+        KaraokeDurationSeconds = Math.Max(1.0, _karaoke.TotalDuration.TotalSeconds);
+        KaraokePositionSeconds = 0;
+        KaraokeTimeText = FormatTime(_karaoke.TotalDuration);
+        ResetSingingScore();
+        OnPropertyChanged(nameof(IsTrackLoaded));
+        OnPropertyChanged(nameof(IsTrackPlaying));
     }
 
     public void LoadLrcFile(string lrcPath)
     {
         try
         {
-            _lrcDoc = LrcDocument.LoadFromFile(lrcPath);
-            LrcCurrentLine = _lrcDoc.Lines.Count > 0
-                ? (Strings.IsEnglish
-                    ? $"Lyrics ready ({_lrcDoc.Lines.Count} lines) — Press Play to sync."
-                    : $"Đã nạp lời bài hát ({_lrcDoc.Lines.Count} dòng) — Bấm Phát để đồng bộ.")
-                : (Strings.IsEnglish ? "No valid timestamps found in LRC." : "Tệp LRC không chứa dòng thời gian hợp lệ.");
-            LrcNextLine = _lrcDoc.Lines.FirstOrDefault()?.Text ?? string.Empty;
+            var doc = LrcDocument.LoadFromFile(lrcPath);
+            if (doc.Lines.Count == 0)
+            {
+                StatusBannerMessage = T("Tệp này không có mốc thời gian nên không chạy theo nhạc được.", "This file has no timings, so it cannot follow the music.");
+                return;
+            }
+            _lrcDoc = doc;
+            LrcCurrentLine = doc.Lines[0].Text;
+            LrcNextLine = doc.Lines.Skip(1).FirstOrDefault()?.Text ?? string.Empty;
         }
         catch (Exception ex)
         {
-            StatusBannerMessage = Strings.IsEnglish ? $"Cannot load LRC: {ex.Message}" : $"Không thể nạp tệp LRC: {ex.Message}";
-        }
-    }
-
-    // Recording Management
-    public void PlayOrStopRecordingPreview(RecordingEntry entry)
-    {
-        if (_previewPlayer is null) return;
-
-        if (_previewPlayer.IsPlaying && string.Equals(_previewPlayer.ActiveFilePath, entry.FilePath, StringComparison.OrdinalIgnoreCase))
-        {
-            _previewPlayer.Stop();
-            ActivePreviewBannerText = string.Empty;
-            OnPropertyChanged(nameof(HasActivePreviewBanner));
-            OnPropertyChanged(nameof(IsPreviewPlaying));
-            return;
-        }
-
-        if (!_previewPlayer.TryPlay(entry.FilePath, _settings.MonitorEndpointId, MasterMute, _settings.Routing.MonitorVolume))
-        {
-            ActivePreviewBannerText = string.Empty;
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Could not play recording. Check your headphone/output device."
-                : "Không thể phát bản thu. Vui lòng kiểm tra thiết bị tai nghe/loa.";
-        }
-        else
-        {
-            ActivePreviewBannerText = Strings.IsEnglish
-                ? $"▶ Previewing on headphones: {entry.FileName}"
-                : $"▶ Đang phát thử qua tai nghe: {entry.FileName}";
-        }
-        OnPropertyChanged(nameof(HasActivePreviewBanner));
-        OnPropertyChanged(nameof(IsPreviewPlaying));
-    }
-
-    public void DeleteRecordingEntry(RecordingEntry entry)
-    {
-        if (_recordingIndex.RemoveEntry(entry.Id, deleteFileFromDisk: true))
-        {
-            RefreshRecordingsAndPartials();
-            StatusBannerMessage = Strings.IsEnglish ? $"Deleted recording: {entry.FileName}" : $"Đã xóa bản thu: {entry.FileName}";
+            StatusBannerMessage = T($"Không mở được lời: {ex.Message}", $"Could not open the lyrics: {ex.Message}");
         }
     }
 
@@ -1489,15 +1320,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             _recordingIndex.AddEntry(salvaged);
             RefreshRecordingsAndPartials();
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Recovered WAV recording: {salvaged.FileName}"
-                : $"Đã khôi phục thành công bản thu: {salvaged.FileName}";
+            StatusBannerMessage = T("Đã cứu được bản thu dở.", "The unfinished take is back.");
         }
         else
         {
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Partial file contained no salvageable PCM audio frames."
-                : "Tệp ghi dở không chứa dữ liệu âm thanh PCM hợp lệ để khôi phục.";
+            StatusBannerMessage = T("Bản dở này chưa kịp thu được tiếng nào.", "Nothing had been recorded in that one yet.");
         }
     }
 
@@ -1505,7 +1332,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         WavFileRecorder.DiscardPartialWav(candidate.PartialPath);
         RefreshRecordingsAndPartials();
-        StatusBannerMessage = Strings.IsEnglish ? $"Discarded draft: {candidate.FileName}" : $"Đã xóa tệp nháp: {candidate.FileName}";
     }
 
     public void SetRecordingDirectory(string folderPath)
@@ -1518,202 +1344,66 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void ExportSettingsToFile(string path)
     {
         _settingsStore.Save(path, _settings);
-        StatusBannerMessage = Strings.IsEnglish
-            ? $"Backed up settings to: {Path.GetFileName(path)}"
-            : $"Đã sao lưu cài đặt ra: {Path.GetFileName(path)}";
+        StatusBannerMessage = T($"Đã sao lưu vào {Path.GetFileName(path)}.", $"Backed up to {Path.GetFileName(path)}.");
     }
 
     public void ImportSettingsFromFile(string path)
     {
         var outcome = _settingsStore.Load(path);
-        if (outcome.LoadedFromDisk)
+        if (!outcome.LoadedFromDisk)
         {
-            _settings = outcome.Settings;
-            SaveSettingsQuietly();
-            Strings.SetLanguage(_settings.Language);
-            ThemeRequested?.Invoke(_settings.Theme);
-            LanguageChanged?.Invoke(_settings.Language);
-            LoadPresets(_settings.PresetId);
-            RefreshDevicesAndHealth();
-            OnPropertyChanged(string.Empty);
-            StatusBannerMessage = Strings.IsEnglish ? "Settings restored successfully." : "Đã khôi phục cài đặt thành công.";
+            StatusBannerMessage = outcome.WarningMessage ?? T("Tệp này không phải bản sao lưu của Voice Studio.", "This is not a Voice Studio backup.");
+            return;
         }
-        else
-        {
-            StatusBannerMessage = outcome.WarningMessage ?? "Invalid settings JSON.";
-        }
+
+        _settings = outcome.Settings;
+        AfterSettingsReplaced();
+        _selectedHotkeyChoice = MatchHotkeyChoice(HotkeyChoices, _settings.Hotkey);
+        _selectedMuteHotkeyChoice = MatchHotkeyChoice(MuteHotkeyChoices, _settings.MuteHotkey);
+        HotkeyChangeRequested?.Invoke(_settings.Hotkey);
+        MuteHotkeyChangeRequested?.Invoke(_settings.MuteHotkey);
+        OnPropertyChanged(string.Empty);
+        StatusBannerMessage = T("Đã mở bản sao lưu.", "Backup opened.");
     }
 
     public void FactoryResetSettings()
     {
         _settings = AppSettings.CreateDefault();
         Interop.WindowsStartupManager.TrySetStartup(false, out _);
-        SaveSettingsQuietly();
-        Strings.SetLanguage(_settings.Language);
-        ThemeRequested?.Invoke(_settings.Theme);
-        LanguageChanged?.Invoke(_settings.Language);
         HotkeyChangeRequested?.Invoke(null);
         MuteHotkeyChangeRequested?.Invoke(null);
         _selectedHotkeyChoice = HotkeyChoices[0];
         _selectedMuteHotkeyChoice = MuteHotkeyChoices[0];
         _showOnboardingBanner = true;
-        LoadPresets(FactoryPresets.CleanId);
-        RefreshDevicesAndHealth();
+        AfterSettingsReplaced();
         OnPropertyChanged(string.Empty);
-        StatusBannerMessage = Strings.IsEnglish ? "Reset all settings to safe defaults." : "Đã đặt lại toàn bộ cài đặt về mặc định an toàn.";
+        StatusBannerMessage = T("Đã đặt lại từ đầu. Giọng đã lưu và bản thu vẫn còn.", "Started over. Your saved voices and recordings are still here.");
     }
 
-    // Quick Check A/B Flow
-    private void OpenQuickCheckPanel()
+    private void AfterSettingsReplaced()
     {
-        if (IsLive || IsRecording)
-        {
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Stop Live / Recording first before opening Quick Check A/B."
-                : "Hãy dừng phiên Live / Ghi âm hiện tại trước khi mở Nghe thử A/B.";
-            return;
-        }
-
-        _previewPlayer?.Stop();
-        _auxPreview?.Stop();
-        IsQuickCheckOpen = true;
-        QuickCheckProgressSec = 0;
-        QuickCheckStatusText = Strings.IsEnglish
-            ? "Ready for 10s RAM-only A/B check (Microphone closes immediately before replay)."
-            : "Sẵn sàng kiểm tra giọng A/B (tối đa 10 giây trong RAM, tự đóng Mic ngay trước khi phát lại).";
-        SyncQuickCheckStatus();
-    }
-
-    private void CloseQuickCheckPanel()
-    {
-        SafeGuard.TryCancel(_countdownCts);
-        _isQuickCheckCountdown = false;
-        _quickCheck.CancelAndClearRam();
-        IsQuickCheckOpen = false;
-        SyncQuickCheckStatus();
-    }
-
-    private async Task RunQuickCheckCountdownAndCaptureAsync()
-    {
-        if (IsLive || IsRecording || IsQuickCheckCapturing)
-        {
-            return;
-        }
-
-        SafeGuard.TryDispose(_countdownCts);
-        _countdownCts = new CancellationTokenSource();
-        var token = _countdownCts.Token;
-
-        try
-        {
-            _isQuickCheckCountdown = true;
-            SyncQuickCheckStatus();
-
-            for (var s = 3; s >= 1; s--)
-            {
-                _quickCheckCountdownSec = s;
-                QuickCheckStatusText = Strings.IsEnglish
-                    ? $"Get ready to speak in {_quickCheckCountdownSec}s... (Cancel anytime)"
-                    : $"Chuẩn bị nói sau {_quickCheckCountdownSec} giây... (Hủy bất kỳ lúc nào)";
-                await Task.Delay(1000, token);
-            }
-
-            _isQuickCheckCountdown = false;
-            QuickCheckProgressSec = 0;
-            SyncQuickCheckStatus();
-
-            var progress = new Progress<double>(sec =>
-            {
-                QuickCheckProgressSec = Math.Clamp(sec, 0, 10);
-                QuickCheckStatusText = Strings.IsEnglish
-                    ? $"● Capturing to RAM: {sec:F1} / 10.0s (Mic auto-closes right after)"
-                    : $"● Đang thu RAM: {sec:F1} / 10.0 giây (Mic tự đóng ngay khi xong)";
-            });
-
-            var ok = await _quickCheck.CaptureTenSecondsAsync(_settings, progress, token);
-            if (ok)
-            {
-                CompleteAndDismissOnboarding();
-                QuickCheckStatusText = Strings.IsEnglish
-                    ? $"Captured {_quickCheck.CapturedSeconds:F1}s — MIC IS NOW OFF! Put on headphones and click Play A (Dry) or Play B (Wet)."
-                    : $"Đã thu xong {_quickCheck.CapturedSeconds:F1}s và ĐÃ TẮT MIC! Đeo tai nghe rồi bấm Nghe bản A (Gốc) hoặc bản B (Đã xử lý).";
-            }
-            else if (!string.IsNullOrWhiteSpace(_quickCheck.LastErrorMessage))
-            {
-                QuickCheckStatusText = _quickCheck.LastErrorMessage!;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            _isQuickCheckCountdown = false;
-            QuickCheckStatusText = Strings.IsEnglish
-                ? "Cancelled Quick Check and wiped RAM buffer."
-                : "Đã hủy thu thử và xóa sạch bộ đệm RAM.";
-        }
-        finally
-        {
-            _isQuickCheckCountdown = false;
-            SyncQuickCheckStatus();
-        }
-    }
-
-    private void FinishQuickCheckEarly()
-    {
-        if (_isQuickCheckCountdown)
-        {
-            SafeGuard.TryCancel(_countdownCts);
-            return;
-        }
-        _quickCheck.FinishCaptureEarly();
-    }
-
-    private void PlayQuickCheck(bool wet)
-    {
-        if (!_quickCheck.TryPlaySample(wet, _settings.MonitorEndpointId, _settings.Routing.MonitorVolume, MasterMute, out var err))
-        {
-            QuickCheckStatusText = err;
-        }
-        else
-        {
-            QuickCheckStatusText = wet
-                ? (Strings.IsEnglish ? "▶ Playing B — Processed Voice (Wet, loudness-matched)..." : "▶ Đang phát bản B — Giọng Đã Xử Lý (Wet, cân bằng âm lượng)...")
-                : (Strings.IsEnglish ? "▶ Playing A — Original Voice (Dry)..." : "▶ Đang phát bản A — Giọng Gốc (Dry)...");
-        }
-        SyncQuickCheckStatus();
-    }
-
-    private void SyncQuickCheckStatus()
-    {
-        OnPropertyChanged(nameof(IsQuickCheckCapturing));
-        OnPropertyChanged(nameof(IsQuickCheckReady));
-    }
-
-    private void TriggerSoundboard(string clipId)
-    {
-        _soundboard.Trigger(clipId);
-        if (!IsLive)
-        {
-            _auxPreview?.EnsureStarted(_settings);
-        }
-    }
-
-    private void StopSoundboardAndCheckPreview()
-    {
-        _soundboard.StopAll();
-        if (!IsLive)
-        {
-            _auxPreview?.StopIfIdle();
-        }
+        SaveSettingsQuietly();
+        Strings.SetLanguage(_settings.Language);
+        ThemeRequested?.Invoke(_settings.Theme);
+        LanguageChanged?.Invoke(_settings.Language);
+        LoadPresets(_settings.PresetId);
+        LoadPads();
+        RefreshLocalizedDefaultLabels();
+        _audioSession.UpdateSettings(_settings);
+        RefreshDevicesAndHealth();
+        RefreshRecordingsAndPartials();
+        RefreshStageCaption();
     }
 
     private void ToggleKaraokePlayPause()
     {
         if (!_karaoke.IsLoaded)
         {
-            StatusBannerMessage = Strings.IsEnglish
-                ? "Please open a backing track (.wav or .mp3) first."
-                : "Vui lòng chọn tệp nhạc nền (.wav hoặc .mp3) trước.";
-            return;
+            LoadBuiltInPracticeTrack();
+            if (!_karaoke.IsLoaded)
+            {
+                return;
+            }
         }
 
         if (_karaoke.IsPlaying)
@@ -1723,18 +1413,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
+            if (_karaoke.CurrentPosition < TimeSpan.FromSeconds(1))
+            {
+                ResetSingingScore();
+            }
             _karaoke.Play();
             if (!IsLive) _auxPreview?.EnsureStarted(_settings);
         }
-        OnPropertyChanged(nameof(KaraokePlayButtonText));
+        OnPropertyChanged(nameof(IsTrackPlaying));
     }
 
     private void StopKaraoke()
     {
         _karaoke.Stop();
         KaraokePositionSeconds = 0;
+        ResetSingingScore();
         if (!IsLive) _auxPreview?.StopIfIdle();
-        OnPropertyChanged(nameof(KaraokePlayButtonText));
+        OnPropertyChanged(nameof(IsTrackPlaying));
     }
 
     private void AutoSelectDetectedVirtualCable()
@@ -1743,15 +1438,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (diag.RecommendedRenderEndpoint is not null)
         {
             SelectedVirtualRenderEndpointId = diag.RecommendedRenderEndpoint.EndpointId;
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Selected Virtual Cable output: {diag.RecommendedRenderEndpoint.FriendlyName}"
-                : $"Đã chọn đầu ra Virtual Cable: {diag.RecommendedRenderEndpoint.FriendlyName}";
         }
         else
         {
-            StatusBannerMessage = Strings.IsEnglish
-                ? "No Virtual Audio Cable detected. Install VB-CABLE and click Refresh."
-                : "Chưa tìm thấy Virtual Audio Cable trên máy. Hãy cài đặt VB-CABLE rồi bấm Làm mới.";
+            StatusBannerMessage = T("Chưa thấy dây cáp ảo nào. Cài VB-CABLE rồi bấm F5.", "No virtual cable found. Install VB-CABLE, then press F5.");
         }
     }
 
@@ -1763,10 +1453,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         IsProbingCable = true;
-        CableProbeStatusText = Strings.IsEnglish
-            ? "Listening to Virtual Cable capture (CABLE Output) for 3.5s..."
-            : "Đang lắng nghe đầu thu cáp ảo (CABLE Output) trong 3.5 giây...";
-
+        CableProbeStatusText = T("Đang nghe thử đầu kia của dây trong vài giây. Bạn nói gì đó đi.", "Listening at the other end for a few seconds. Say something.");
         try
         {
             var res = await _cableProbe.ProbeVirtualCableCaptureAsync(_settings.InputEndpointId, TimeSpan.FromSeconds(3.5), CancellationToken.None);
@@ -1796,7 +1483,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         _suppressAutoApply = true;
         _settings.PresetId = preset.Id;
+        var (key, scale) = (_settings.Voice.Correction.Key, _settings.Voice.Correction.Scale);
         _settings.Voice = preset.Voice.Clone();
+        _settings.Voice.Correction.TrackOnly = IsSingingTab;
+        if (_karaoke.IsLoaded)
+        {
+            // Đang mở bài hát thì tông là của bài, đổi mặt không được đổi tông.
+            _settings.Voice.Correction.Key = key;
+            _settings.Voice.Correction.Scale = scale;
+        }
         IsPresetModified = false;
         _suppressAutoApply = false;
 
@@ -1805,6 +1500,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ReprocessQuickCheckIfReady();
         SaveSettingsQuietly();
         OnPropertyChanged(nameof(CanEditSelectedUserPreset));
+        SyncSelectedVoice();
+        RefreshStageCaption();
+    }
+
+    /// <summary>So hai giọng, bỏ qua tông và điệu vì đó là chuyện của bài hát.</summary>
+    private static bool SameVoice(VoiceSettings a, VoiceSettings b)
+    {
+        return Key(a) == Key(b);
+
+        static string Key(VoiceSettings v)
+        {
+            var copy = v.Clone();
+            copy.CharacterMode ??= "normal";
+            copy.Correction.Key = string.Empty;
+            copy.Correction.Scale = string.Empty;
+            return System.Text.Json.JsonSerializer.Serialize(copy);
+        }
     }
 
     private void ResetVoiceToCurrentPreset()
@@ -1812,9 +1524,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         if (_selectedPreset is not null)
         {
             ApplyPresetVoice(_selectedPreset);
-            StatusBannerMessage = Strings.IsEnglish
-                ? $"Restored preset parameters: {_selectedPreset.Name}"
-                : $"Đã khôi phục thông số gốc của Preset: {_selectedPreset.Name}";
+            ReplayTryIfReady();
         }
     }
 
@@ -1823,21 +1533,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(prop);
         if (_suppressAutoApply) return;
 
-        IsPresetModified = true;
+        IsPresetModified = !SameVoice(_settings.Voice, Base);
         _audioSession.UpdateSettings(_settings);
         ReprocessQuickCheckIfReady();
         SaveSettingsQuietly();
-    }
-
-    private void ReprocessQuickCheckIfReady()
-    {
-        if (_quickCheck.HasSampleReady && _quickCheck.ReprocessWetBuffer(_settings))
-        {
-            QuickCheckStatusText = Strings.IsEnglish
-                ? "Updated Wet (B) in RAM with your new Preset/DSP settings — click Play B to compare!"
-                : "Đã cập nhật tức thì bản B (Wet) trong RAM theo Preset/DSP mới — bấm Nghe bản B để so sánh!";
-            SyncQuickCheckStatus();
-        }
+        RefreshStageCaption();
     }
 
     private void ApplyRoutingChange([System.Runtime.CompilerServices.CallerMemberName] string? prop = null)
@@ -1870,27 +1570,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshLocalizedDefaultLabels()
     {
+        SpeakChoices();
+        HotkeyStatusText = string.Empty;
+        MuteHotkeyStatusText = string.Empty;
         UpdateRecordingDiskSpaceLabel();
         if (_isBuiltInPracticeLoaded)
         {
             var bundle = VocalPracticeTrackSynthesizer.CreateCMajorPracticeBundle();
             _lrcDoc = Strings.IsEnglish ? bundle.LyricsEn : bundle.LyricsVi;
+            KaraokeTrackLabel = T("Nhạc tập hát, tông Đô trưởng", "Practice tune in C major");
         }
         else if (!_karaoke.IsLoaded)
         {
-            KaraokeTrackLabel = Strings.IsEnglish
-                ? "No backing track loaded (.wav / .mp3)"
-                : "Chưa chọn tệp nhạc nền (.wav / .mp3)";
-            LrcCurrentLine = Strings.IsEnglish
-                ? "Synchronized lyrics (.lrc optional) will appear here"
-                : "Lời bài hát (.lrc tùy chọn) sẽ hiển thị đồng bộ tại đây";
-        }
-
-        if (!IsLive)
-        {
-            PitchNoteDisplay = Strings.IsEnglish
-                ? "Note: -- (Waiting for voiced singing)"
-                : "Nốt: -- (Chờ giọng hát có thanh)";
+            KaraokeTrackLabel = T("Chưa mở bài nào", "Nothing open yet");
+            LrcCurrentLine = T("Mở một bài rồi hát theo", "Open a song and sing along");
+            LrcNextLine = Strings.SingDropHint;
         }
     }
 
@@ -1918,6 +1612,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CorrectionScale));
         OnPropertyChanged(nameof(CorrectionStrength));
         OnPropertyChanged(nameof(CorrectionRetuneMs));
+        OnPropertyChanged(nameof(Base));
+        OnPropertyChanged(nameof(EchoAmount));
     }
 
     private void SyncEngineStatus()
@@ -1925,18 +1621,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var state = _audioSession.State;
         var rec = _recorder.State == RecordState.Recording;
         var muted = _audioSession.MasterMute;
-        var en = Strings.IsEnglish;
 
         StatusBadgeText = state switch
         {
-            EngineState.Starting => "STARTING...",
-            EngineState.Live when rec && muted => "REC ● (MUTED)",
-            EngineState.Live when rec => "LIVE · REC ●",
-            EngineState.Live when muted => "LIVE (MUTED)",
-            EngineState.Live => en ? "LIVE — Active" : "LIVE — Đang chạy",
-            EngineState.Stopping => "STOPPING...",
-            EngineState.Error => $"⚠ ERROR ({_audioSession.LastError.ToContractCode()})",
-            _ => muted ? "OFF (MUTED)" : (en ? "OFF — Safe" : "OFF — Tắt")
+            EngineState.Starting => T("Đang mở mic", "Opening the mic"),
+            EngineState.Live when rec && muted => T("Đang ghi, đang im lặng", "Recording, muted"),
+            EngineState.Live when rec => T("Đang ghi", "Recording"),
+            EngineState.Live when muted => T("Mic bật, đang im lặng", "Mic on, muted"),
+            EngineState.Live => T("Mic đang bật", "Mic is on"),
+            EngineState.Stopping => T("Đang tắt mic", "Closing the mic"),
+            EngineState.Error => T("Mic đã tắt vì có lỗi", "The mic stopped because of a problem"),
+            _ => T("Mic đang tắt", "Mic is off")
         };
 
         StatusBadgeTone = state switch
@@ -1953,31 +1648,30 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             StatusBannerMessage = _audioSession.LastErrorMessage!;
             HasErrorBanner = true;
         }
-        else
+        else if (HasErrorBanner && state is EngineState.Live or EngineState.Off)
         {
             HasErrorBanner = false;
-            if (state == EngineState.Live)
-            {
-                StatusBannerMessage = rec
-                    ? (en ? $"Live & Recording WAV ({EffectiveRecordingDirectory})" : $"Đang Live & Ghi âm WAV ({EffectiveRecordingDirectory})")
-                    : (en ? "Live DSP active. Smooth -1 dBFS safety limiter engaged on all routes." : "Đang Live thời gian thực. Mọi đường ra đều có Smooth Limiter bảo vệ -1 dBFS.");
-            }
-            else if (state == EngineState.Off)
-            {
-                StatusBannerMessage = en
-                    ? "Ready. Microphone is OFF — opens only when you start Live or Quick Check."
-                    : "Sẵn sàng. Microphone đang TẮT — chỉ mở khi bạn bấm Bắt đầu Live hoặc Nghe thử A/B.";
-            }
+            StatusBannerMessage = string.Empty;
         }
 
         OnPropertyChanged(nameof(EngineState));
         OnPropertyChanged(nameof(IsLive));
         OnPropertyChanged(nameof(IsRecording));
         OnPropertyChanged(nameof(LiveButtonText));
-        OnPropertyChanged(nameof(MicTestButtonText));
         OnPropertyChanged(nameof(RecordButtonText));
+        OnPropertyChanged(nameof(WindowTitle));
         OnPropertyChanged(nameof(MasterMute));
+        OnPropertyChanged(nameof(IsFaceAwake));
+        RefreshStageCaption();
     }
+
+    private static IReadOnlyList<HotkeyChoice> BuildHotkeys(string shiftKey, string altKey, string functionKey) =>
+    [
+        new("none", "Không dùng", "Not used", null),
+        new("ctrl_shift", $"Ctrl + Shift + {shiftKey}", $"Ctrl + Shift + {shiftKey}", new HotkeyBinding { Modifiers = ["Ctrl", "Shift"], Key = shiftKey }),
+        new("ctrl_alt", $"Ctrl + Alt + {altKey}", $"Ctrl + Alt + {altKey}", new HotkeyBinding { Modifiers = ["Ctrl", "Alt"], Key = altKey }),
+        new("function", functionKey, functionKey, new HotkeyBinding { Modifiers = [], Key = functionKey })
+    ];
 
     private static HotkeyChoice MatchHotkeyChoice(IReadOnlyList<HotkeyChoice> list, HotkeyBinding? binding)
     {
@@ -1985,18 +1679,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             return list[0];
         }
-
-        foreach (var c in list.Skip(1))
-        {
-            if (c.Binding is not null &&
-                string.Equals(c.Binding.Key, binding.Key, StringComparison.OrdinalIgnoreCase) &&
-                c.Binding.Modifiers.Length == (binding.Modifiers?.Length ?? 0))
-            {
-                return c;
-            }
-        }
-
-        return list[0];
+        // So cả tên phím bổ trợ, vì Ctrl+Shift+M và Ctrl+Alt+M đều có hai phím bổ trợ.
+        return list.Skip(1).FirstOrDefault(c => c.Binding is not null &&
+            string.Equals(c.Binding.Key, binding.Key, StringComparison.OrdinalIgnoreCase) &&
+            c.Binding.Modifiers.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(binding.Modifiers ?? [])) ?? list[0];
     }
 
     private static void DispatchToUi(Action action)
@@ -2012,14 +1698,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static double DbToPercent(float dbfs) =>
-        (!float.IsFinite(dbfs) || dbfs <= -60f) ? 0.0 : Math.Clamp(((dbfs + 60.0) / 60.0) * 100.0, 0.0, 100.0);
+    /// <summary>Đổi decibel thành độ mở miệng: dưới -46 dB là ngậm, gần 0 dB là há hết cỡ.</summary>
+    private static double ToMouth(float dbfs) =>
+        !float.IsFinite(dbfs) || dbfs <= -46f ? 0.0 : Math.Clamp(Math.Pow((dbfs + 46.0) / 40.0, 1.5), 0.0, 1.0);
 
-    private static string FormatDb(float dbfs) =>
-        (!float.IsFinite(dbfs) || dbfs <= -90f) ? "-∞ dBFS" : $"{dbfs:F1} dBFS";
-
-    private static string FormatTime(TimeSpan ts) =>
-        $"{(int)ts.TotalMinutes:D2}:{ts.Seconds:D2}";
+    private static string FormatTime(TimeSpan ts) => $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
 
     public void Dispose()
     {
@@ -2027,5 +1710,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _disposed = true;
         SafeGuard.TryCancel(_countdownCts);
         SafeGuard.TryDispose(_countdownCts);
+        SafeGuard.TryCancel(_convertCts);
+        SafeGuard.TryCancel(_peaksCts);
     }
 }

@@ -236,25 +236,25 @@ public sealed class WasapiDeviceService : IAudioDeviceService
         if (ex is UnauthorizedAccessException)
         {
             return (AudioErrorCode.MicDenied,
-                "Windows đang chặn quyền truy cập Microphone. Hãy mở Cài đặt Windows -> Quyền riêng tư & Bảo mật -> Microphone (ms-settings:privacy-microphone) và bật quyền cho ứng dụng desktop.");
+                "Windows đang chặn mic. Mở Cài đặt Windows, vào Quyền riêng tư và bảo mật, chọn Micrô, rồi cho phép ứng dụng máy tính.");
         }
 
         if (ex is AudioDeviceDisconnectedException)
         {
             return (AudioErrorCode.DeviceMissing,
-                "Thiết bị âm thanh đã bị ngắt kết nối. Vui lòng chọn lại thiết bị và bấm Bắt đầu.");
+                "Thiết bị vừa bị rút ra. Chọn lại thiết bị rồi bấm Bật mic.");
         }
 
         if (ex is AudioDeviceInUseException or AudioExclusiveModeNotAllowedException)
         {
             return (AudioErrorCode.DeviceBusy,
-                "Thiết bị âm thanh đang bị ứng dụng khác chiếm quyền độc quyền (Exclusive Mode). Hãy đóng ứng dụng kia hoặc chọn thiết bị khác.");
+                "Ứng dụng khác đang giữ riêng thiết bị này. Đóng nó lại hoặc chọn thiết bị khác.");
         }
 
         if (ex is AudioFormatNotSupportedException)
         {
             return (AudioErrorCode.FormatUnsupported,
-                "Định dạng âm thanh của thiết bị không được hỗ trợ ở chế độ Shared WASAPI.");
+                "Thiết bị này dùng định dạng Voice Studio chưa hỗ trợ.");
         }
 
         if (ex is COMException comEx)
@@ -264,19 +264,19 @@ public sealed class WasapiDeviceService : IAudioDeviceService
                 return comEx.HResult switch
                 {
                     (int)0x80070005 => (AudioErrorCode.MicDenied,
-                        "Truy cập Microphone bị từ chối. Vui lòng cấp quyền Microphone trong Windows Privacy Settings."),
+                        "Windows đang chặn mic. Cho phép ứng dụng máy tính dùng micrô trong Cài đặt Windows."),
                     (int)0x88890004 => (AudioErrorCode.DeviceMissing,
-                        "Thiết bị âm thanh vừa bị rút hoặc vô hiệu hóa."),
+                        "Thiết bị vừa bị rút hoặc bị tắt."),
                     (int)0x8889000A => (AudioErrorCode.DeviceBusy,
-                        "Thiết bị âm thanh đang bận ở chế độ Exclusive Mode."),
+                        "Ứng dụng khác đang giữ riêng thiết bị này."),
                     (int)0x88890008 => (AudioErrorCode.FormatUnsupported,
-                        "Định dạng mẫu âm thanh không tương thích."),
-                    _ => (AudioErrorCode.DeviceMissing, $"Lỗi kết nối thiết bị WASAPI (0x{comEx.HResult:X8}).")
+                        "Thiết bị này dùng định dạng Voice Studio chưa hỗ trợ."),
+                    _ => (AudioErrorCode.DeviceMissing, $"Không mở được thiết bị (mã 0x{comEx.HResult:X8}).")
                 };
             }
         }
 
-        return (AudioErrorCode.DeviceMissing, $"Không thể khởi tạo thiết bị âm thanh: {ex.Message}");
+        return (AudioErrorCode.DeviceMissing, $"Không mở được thiết bị: {ex.Message}");
     }
 
     public void Dispose()

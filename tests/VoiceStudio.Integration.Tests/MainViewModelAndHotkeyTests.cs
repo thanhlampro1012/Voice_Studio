@@ -46,15 +46,15 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
 
         Assert.Equal("vi", vm.Language);
         Assert.False(vm.Strings.IsEnglish);
-        Assert.Contains("Giọng nói", vm.Strings.TabVoice);
+        Assert.Equal("Giọng", vm.Strings.TabVoice);
 
         // Switch live to English -> updates Strings, buttons, health diagnostics, and persists
         vm.Language = "en";
         Assert.True(vm.Strings.IsEnglish);
         Assert.Contains("Voice", vm.Strings.TabVoice);
-        Assert.Contains("Start Live", vm.LiveButtonText);
+        Assert.Contains("Turn mic on", vm.LiveButtonText);
         Assert.NotEmpty(vm.HealthItems);
-        Assert.Contains(vm.HealthItems, h => h.TitleVi.Contains("Microphone & Permission", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(vm.HealthItems, h => h.Title.Contains("Microphone", StringComparison.OrdinalIgnoreCase));
 
         var reloaded = harness.SettingsStore.Load(harness.SettingsPath);
         Assert.Equal("en", reloaded.Settings.Language);
@@ -62,7 +62,7 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         // Switch back to Vietnamese
         vm.Language = "vi";
         Assert.False(vm.Strings.IsEnglish);
-        Assert.Contains("Bắt đầu Live", vm.LiveButtonText);
+        Assert.Contains("Bật mic", vm.LiveButtonText);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
 
         // Duplicate & rename
         vm.DuplicateCurrentPreset();
-        Assert.Contains("(Bản sao)", vm.SelectedPreset!.Name);
+        Assert.Contains("(bản sao)", vm.SelectedPreset!.Name);
         vm.RenameSelectedUserPreset("Podcast Studio V2");
         Assert.Equal("Podcast Studio V2", vm.SelectedPreset!.Name);
 
@@ -126,7 +126,7 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         Assert.Equal(EngineState.Error, vm.EngineState);
         Assert.Equal(AudioErrorCode.RouteLoop, harness.Session.LastError);
         Assert.True(vm.HasErrorBanner);
-        Assert.Contains("ROUTE_LOOP", vm.StatusBadgeText);
+        Assert.False(string.IsNullOrWhiteSpace(vm.StatusBannerMessage));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
 
         vm.ResetClipCommand.Execute(null);
         Assert.False(vm.HasClipWarning);
-        Assert.Equal("CLIP (0)", vm.ClipBadgeText);
+        Assert.Empty(vm.ClipBadgeText);
         Assert.Equal(0, harness.Session.CurrentMeter.ClipCount);
     }
 
@@ -215,7 +215,7 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         // 1. Load 1-click C Major practice track + LRC & verify bilingual LRC switching
         vm.LoadPracticeTrackCommand.Execute(null);
         Assert.True(harness.Karaoke.IsLoaded);
-        Assert.Contains("Đô Trưởng", vm.LrcCurrentLine);
+        Assert.Contains("Đô trưởng", vm.LrcCurrentLine);
         vm.Language = "en";
         vm.PollUiTelemetry();
         Assert.Contains("C Major", vm.LrcCurrentLine);
@@ -223,11 +223,11 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         // 2. Open Quick Check, load synthetic sample, tweak DSP -> Wet RAM auto-updates; Escape closes Quick Check
         vm.OpenQuickCheckCommand.Execute(null);
         Assert.True(vm.IsQuickCheckOpen);
-        var dryTone = new float[12000];
+        var dryTone = new float[24000];
         Array.Fill(dryTone, 0.2f);
         Assert.True(harness.QuickCheck.LoadSyntheticSampleForTest(dryTone, vm.CurrentSettings.Voice));
         vm.TimbreTiltDb = -4.0;
-        Assert.Contains("RAM", vm.QuickCheckStatusText);
+        Assert.Contains("Changed voice", vm.QuickCheckStatusText);
 
         vm.EscapeOverlayCommand.Execute(null);
         Assert.False(vm.IsQuickCheckOpen);
@@ -249,6 +249,90 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
         // 4. Global Mute Hotkey persists cleanly
         vm.SelectedMuteHotkeyChoice = vm.MuteHotkeyChoices[1];
         Assert.Equal("M", vm.CurrentSettings.MuteHotkey?.Key);
+    }
+
+    [Fact]
+    public void MainViewModel_EmptySelectionsFromComboBoxes_NeverOverwriteSettings()
+    {
+        using var harness = CreateHarness();
+        var vm = harness.ViewModel;
+        vm.Theme = "light";
+        vm.CorrectionKey = "G";
+        vm.CorrectionScale = "minor";
+        vm.CharacterMode = "radio";
+        var keys = vm.KeyChoices;
+
+        // Khi danh sách thay đổi, hộp chọn của WPF có lúc gửi về giá trị rỗng.
+        vm.Language = "en";
+        vm.Theme = null!;
+        vm.Quality = null!;
+        vm.Language = null!;
+        vm.CorrectionKey = null!;
+        vm.CorrectionScale = null!;
+        vm.CharacterMode = null!;
+
+        Assert.Equal("light", vm.Theme);
+        Assert.Equal("balanced", vm.Quality);
+        Assert.Equal("en", vm.Language);
+        Assert.Equal("G", vm.CorrectionKey);
+        Assert.Equal("minor", vm.CorrectionScale);
+        Assert.Equal("radio", vm.CharacterMode);
+        Assert.Same(keys, vm.KeyChoices);
+        Assert.Equal("Light", vm.ThemeChoices[1].Label);
+        Assert.Equal("Not used", vm.HotkeyChoices[0].Label);
+    }
+
+    [Fact]
+    public void MainViewModel_PluggingInAnotherDevice_KeepsChosenHeadphones()
+    {
+        using var harness = CreateHarness();
+        var vm = harness.ViewModel;
+        Assert.Equal("hp-1", vm.SelectedMonitorEndpointId);
+
+        harness.Devices.PlugIn(new("hp-2", "Loa phòng khách", AudioDeviceFlow.Render, true, true, new(48000, 2, 32, true)));
+        vm.RefreshDevicesCommand.Execute(null);
+
+        Assert.Contains(vm.RenderDevices, d => d.EndpointId == "hp-2");
+        Assert.Equal("hp-1", vm.SelectedMonitorEndpointId);
+        Assert.Equal("mic-1", vm.SelectedInputEndpointId);
+    }
+
+    [Fact]
+    public async Task MainViewModel_ConvertFile_AddsRowNamedAfterVoice_AndKeepsMicOff()
+    {
+        using var harness = CreateHarness();
+        var vm = harness.ViewModel;
+        var source = Path.Combine(_tempDir, "Lời chào.wav");
+        File.WriteAllBytes(source, SoundboardSynthesizer.EncodeMonoPcm16Wav([.. Enumerable.Range(0, 48000).Select(i => 0.3f * MathF.Sin(i * 0.03f))]));
+
+        vm.SelectedPreset = vm.Presets.First(p => p.Id == FactoryPresets.SquirrelId);
+        var entry = await vm.ConvertFileAsync(source);
+
+        Assert.NotNull(entry);
+        Assert.Equal("Lời chào (Sóc).wav", entry!.FileName);
+        Assert.Contains(vm.Rows, row => row.Entry.FilePath == entry.FilePath);
+        Assert.True(File.Exists(source));
+        Assert.False(vm.IsConverting);
+        Assert.False(vm.IsLive);
+
+        // Tệp hỏng thì báo bằng lời, không văng.
+        var broken = Path.Combine(_tempDir, "hong.wav");
+        File.WriteAllBytes(broken, new byte[300]);
+        Assert.Null(await vm.ConvertFileAsync(broken));
+        Assert.False(string.IsNullOrWhiteSpace(vm.StatusBannerMessage));
+    }
+
+    [Fact]
+    public void MainViewModel_SongKey_DoesNotMarkTheVoiceAsEdited()
+    {
+        using var harness = CreateHarness();
+        var vm = harness.ViewModel;
+        vm.CorrectionKey = "F";
+        Assert.False(vm.IsPresetModified);
+        vm.PitchSemitones = 3;
+        Assert.True(vm.IsPresetModified);
+        vm.ResetAllDspCommand.Execute(null);
+        Assert.False(vm.IsPresetModified);
     }
 
     public void Dispose()
@@ -336,6 +420,8 @@ public sealed class MainViewModelAndHotkeyTests : IDisposable
             new("hp-1", "Headphones (USB Audio)", AudioDeviceFlow.Render, true, true, new(48000, 2, 32, true)),
             new("vb-in", "CABLE Input (VB-Audio Virtual Cable)", AudioDeviceFlow.Render, false, true, new(48000, 2, 32, true), IsLikelyVirtualCable: true)
         ];
+
+        public void PlugIn(AudioDeviceInfo device) => _renders.Add(device);
 
         public event EventHandler<DeviceChangeNotification>? DeviceChanged { add { } remove { } }
 

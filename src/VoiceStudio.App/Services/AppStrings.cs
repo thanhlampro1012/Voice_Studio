@@ -3,8 +3,8 @@ using VoiceStudio.App.ViewModels;
 namespace VoiceStudio.App.Services;
 
 /// <summary>
-/// Full 100% bilingual Vietnamese (mandatory default) & English UI localization resource model (F-V09).
-/// Raising PropertyChanged(string.Empty) updates every bound control across all 5 tabs instantly without restarting.
+/// Mọi chữ trên giao diện, tiếng Việt trước, tiếng Anh sau. Đổi ngôn ngữ là đổi ngay, không cần mở lại.
+/// Viết như đang nói với người dùng: không thuật ngữ, không chữ viết tắt.
 /// </summary>
 public sealed class AppStrings : ObservableObject
 {
@@ -25,187 +25,162 @@ public sealed class AppStrings : ObservableObject
         OnPropertyChanged(string.Empty);
     }
 
-    // Tabs & Header
-    public string TabVoice => _isEn ? "1. Voice" : "1. Giọng nói";
-    public string TabSinging => _isEn ? "2. Karaoke / Singing" : "2. Karaoke / Hát";
-    public string TabSoundboard => _isEn ? "3. Soundboard" : "3. Soundboard";
-    public string TabRecordings => _isEn ? "4. Recordings & Routes" : "4. Bản thu & Kết nối";
-    public string TabSettings => _isEn ? "5. Settings" : "5. Cài đặt";
 
-    public string BtnStartLive => _isEn ? "Start Live" : "Bắt đầu Live";
-    public string BtnStopLive => _isEn ? "Stop Live" : "Dừng Live";
-    public string BtnQuickCheck => _isEn ? "Quick Check A/B (10s)" : "Nghe thử A/B (10s)";
-    public string BtnRecord => _isEn ? "Record WAV" : "Ghi âm WAV";
-    public string BtnStopRecord => _isEn ? "Stop Rec" : "Dừng ghi";
-    public string BtnMasterMute => _isEn ? "Master Mute" : "Tắt tiếng tổng";
-    public string BtnExit => _isEn ? "Exit" : "Thoát";
-    public string BtnRefreshDevices => _isEn ? "Refresh" : "Làm mới";
+    // Thẻ
+    public string TabVoice => _isEn ? "Voice" : "Giọng";
+    public string TabSinging => _isEn ? "Sing" : "Hát";
+    public string TabSoundboard => _isEn ? "Sounds" : "Tiếng động";
+    public string TabRecordings => _isEn ? "Recordings" : "Bản thu";
+    public string TabCalls => _isEn ? "Calls" : "Gọi nhóm";
+    public string TabSettings => _isEn ? "Settings" : "Cài đặt";
 
-    // Device Strip & Warnings
-    public string LblInputMic => _isEn ? "Input Mic:" : "Mic đầu vào:";
-    public string LblMonitorOut => _isEn ? "Headphones:" : "Tai nghe nghe thử:";
-    public string LblMonitorToggle => _isEn ? "Monitor" : "Nghe thử";
-    public string LblMicMute => _isEn ? "Mute Mic" : "Tắt Mic";
-    public string LblBypass => _isEn ? "A/B Bypass (Dry)" : "Bỏ qua hiệu ứng (Gốc)";
-    public string WarnSpeakerFeedback => _isEn ? "Speaker selected: feedback risk! " : "Cảnh báo: Loa ngoài dễ hú âm! ";
-    public string WarnBluetoothLatency => _isEn ? "Bluetooth high latency " : "Bluetooth độ trễ cao ";
+    // Sân khấu
+    public string BtnStartLive => _isEn ? "Turn mic on" : "Bật mic";
+    public string BtnStopLive => _isEn ? "Turn mic off" : "Tắt mic";
+    public string BtnRecord => _isEn ? "Record" : "Ghi âm";
+    public string BtnStopRecord => _isEn ? "Stop" : "Dừng ghi";
+    public string BtnTry => _isEn ? "Try 10 seconds" : "Thử 10 giây";
+    public string BtnMute => _isEn ? "Mute" : "Im lặng";
+    public string BtnHearMyself => _isEn ? "Hear myself" : "Nghe giọng mình";
+    public string BtnBypass => _isEn ? "Original" : "Giọng gốc";
+    public string TipBypass => _isEn ? "Skip the effect for a moment to compare (Ctrl+B)" : "Tạm bỏ hiệu ứng để so với giọng gốc (Ctrl+B)";
+    public string TipMute => _isEn ? "Stop every sound going out (Ctrl+M)" : "Không cho tiếng nào đi ra (Ctrl+M)";
+    public string TipRecord => _isEn ? "Record your changed voice to a WAV file (Ctrl+R)" : "Ghi giọng đã đổi thành tệp WAV (Ctrl+R)";
+    public string TipTry => _isEn ? "Say something and hear it back. Nothing is saved." : "Nói một câu rồi nghe lại ngay. Không lưu vào máy.";
+    public string FaceName => _isEn ? "Voice face" : "Gương mặt chỉnh giọng";
+    public string FaceHelp => _isEn ? "Up and down change pitch, left and right change warmth, Home resets" : "Mũi tên lên xuống đổi cao thấp, trái phải đổi ấm hay sáng, phím Home trả về như cũ";
+    public string BtnTryDone => _isEn ? "Done talking" : "Nói xong rồi";
+    public string BtnTryCancel => _isEn ? "Cancel" : "Thôi";
+    public string BtnTryDry => _isEn ? "My real voice" : "Giọng thật";
+    public string BtnTryWet => _isEn ? "Changed voice" : "Giọng đổi";
+    public string BtnTryAgain => _isEn ? "Say it again" : "Nói lại";
+    public string BtnTryClose => _isEn ? "Done" : "Xong";
 
-    // Interactive 4-Step Onboarding
-    public string OnboardingTitle => _isEn
-        ? "Quick 60-Second Guided Setup (Microphone stays OFF until you click Test Mic, Quick Check, or Start Live):"
-        : "Thiết lập nhanh 60 giây (Mic luôn TẮT cho tới khi bạn bấm Kiểm tra Mic, Nghe thử A/B hoặc Bắt đầu Live):";
+    // Chân cửa sổ
+    public string LblMic => _isEn ? "Mic" : "Mic";
+    public string LblHeadphones => _isEn ? "Headphones" : "Tai nghe";
+    public string TipRefresh => _isEn ? "Look for devices again (F5)" : "Tìm lại thiết bị (F5)";
 
-    public string OnboardingSteps => _isEn
-        ? "Step 1: Pick Input Mic  ->  Step 2: Test Mic Level or Quick Check A/B  ->  Step 3: Pick Wired Headphones  ->  Step 4: Choose Preset"
-        : "Bước 1: Chọn Mic đầu vào  ->  Bước 2: Kiểm tra mức Mic hoặc Nghe thử A/B  ->  Bước 3: Chọn Tai nghe có dây  ->  Bước 4: Chọn Preset";
+    // Lời chào lần đầu
+    public string HelloTitle => _isEn ? "First time here? Three things" : "Lần đầu mở, làm ba việc này là xong";
+    public string Hello1 => _isEn ? "Pick a face below." : "Chọn một gương mặt bên dưới.";
+    public string Hello2 => _isEn ? "Press Try 10 seconds, say something, hear it back." : "Bấm Thử 10 giây, nói một câu rồi nghe lại.";
+    public string Hello3 => _isEn ? "Happy with it? Turn the mic on. It stays off until you do." : "Ưng rồi thì bấm Bật mic. Chưa bấm thì mic vẫn tắt.";
+    public string BtnGotIt => _isEn ? "Got it" : "Đã hiểu";
 
-    public string BtnTestMicStart => _isEn ? "Test Mic Level" : "Kiểm tra mức Mic";
-    public string BtnTestMicStop => _isEn ? "Stop Mic Test" : "Dừng kiểm tra Mic";
-    public string BtnDismissOnboarding => _isEn ? "Finish / Skip" : "Hoàn tất / Bỏ qua";
+    // Giọng
+    public string SectionTune => _isEn ? "Shape it" : "Chỉnh giọng";
+    public string BtnRevert => _isEn ? "Undo changes" : "Về như cũ";
+    public string BtnSaveVoice => _isEn ? "Save as a new voice" : "Lưu thành giọng mới";
+    public string MenuMore => _isEn ? "More" : "Thêm";
+    public string MenuRename => _isEn ? "Rename this voice" : "Đổi tên giọng này";
+    public string MenuDuplicate => _isEn ? "Duplicate this voice" : "Nhân đôi giọng này";
+    public string MenuDelete => _isEn ? "Delete this voice" : "Xóa giọng này";
+    public string MenuImport => _isEn ? "Open a voice file…" : "Mở tệp giọng…";
+    public string MenuExport => _isEn ? "Save voice to a file…" : "Lưu giọng ra tệp…";
+    public string LblPitch => _isEn ? "Pitch" : "Cao thấp";
+    public string LblTone => _isEn ? "Warm or bright" : "Ấm hay sáng";
+    public string LblGain => _isEn ? "Loudness" : "Độ to";
+    public string SectionClean => _isEn ? "Clean up" : "Dọn tiếng";
+    public string ChkGate => _isEn ? "Cut background noise" : "Lọc tiếng ồn";
+    public string ChkGateHelp => _isEn ? "Fans, traffic and keys stay out while you are quiet." : "Quạt, xe cộ, bàn phím bớt lọt vào lúc bạn không nói.";
+    public string LblGate => _isEn ? "Cut below" : "Lọc từ mức";
+    public string ChkDeEsser => _isEn ? "Soften hissing" : "Bớt tiếng xì";
+    public string ChkDeEsserHelp => _isEn ? "S sounds are less sharp." : "Chữ s, x nghe đỡ chói.";
+    public string ChkFormant => _isEn ? "Keep my character" : "Giữ chất giọng";
+    public string ChkFormantHelp => _isEn ? "Change pitch without sounding warped." : "Đổi cao thấp mà nghe vẫn ra người, không bị méo.";
+    public string SectionSpace => _isEn ? "Space" : "Không gian";
+    public string LblReverb => _isEn ? "Room" : "Vang phòng";
+    public string LblEcho => _isEn ? "Echo" : "Tiếng dội";
+    public string LblEchoDelay => _isEn ? "Echo after" : "Dội sau";
+    public string SectionDeep => _isEn ? "Fine tuning" : "Chỉnh sâu hơn";
+    public string LblCharacter => _isEn ? "Style" : "Kiểu giọng";
+    public string LblEqLow => _isEn ? "Bass" : "Tiếng trầm";
+    public string LblEqMid => _isEn ? "Middle" : "Tiếng giữa";
+    public string LblEqHigh => _isEn ? "Treble" : "Tiếng cao";
+    public string LblCompRatio => _isEn ? "Hold back peaks" : "Ghìm tiếng to";
+    public string LblCompThreshold => _isEn ? "Hold back from" : "Ghìm từ mức";
+    public string LblEchoFeedback => _isEn ? "Echo repeats" : "Dội lặp lại";
 
-    // Quick Check A/B Drawer
-    public string QuickCheckHeader => _isEn
-        ? "Quick Check A/B in RAM (Max 10s · Zero Disk Write · Blocked from Virtual Cable · Auto-Releases Mic)"
-        : "Nghe thử A/B trong RAM (Tối đa 10s · Không lưu đĩa · Chặn rò sang Virtual Cable · Tự nhả Mic ngay khi xong)";
-    public string BtnQuickCheckClose => _isEn ? "Close & Wipe RAM" : "Đóng & Xóa RAM";
-    public string BtnQuickCheckStart => _isEn ? "1. Countdown 3s & Capture" : "1. Đếm ngược 3s & Thu thử";
-    public string BtnQuickCheckFinish => _isEn ? "Finish Early / Cancel" : "Hoàn tất sớm / Dừng";
-    public string BtnQuickCheckPlayDry => _isEn ? "Play A — Original (Dry)" : "Nghe bản A — Giọng Gốc (Dry)";
-    public string BtnQuickCheckPlayWet => _isEn ? "Play B — Processed (Wet)" : "Nghe bản B — Đã Xử Lý (Wet)";
-    public string BtnQuickCheckStopPlay => _isEn ? "Stop Replay" : "Dừng nghe";
-    public string BtnQuickCheckSavePreset => _isEn ? "Quick Save as Preset..." : "Lưu nhanh thành Preset...";
+    // Hát
+    public string BtnPickTrack => _isEn ? "Open music…" : "Mở nhạc…";
+    public string BtnPickLrc => _isEn ? "Open lyrics…" : "Mở lời…";
+    public string BtnPractice => _isEn ? "Practice tune" : "Nhạc tập hát";
+    public string BtnStopTrack => _isEn ? "Back to start" : "Về đầu bài";
+    public string SingDropHint => _isEn ? "You can also drop a WAV or MP3 file here, or an LRC lyrics file." : "Kéo tệp nhạc WAV, MP3 hoặc tệp lời LRC thả vào đây cũng được.";
+    public string LblBackingVolume => _isEn ? "Music volume" : "Nhạc to nhỏ";
+    public string ChkBackingToRecord => _isEn ? "Record the music too" : "Thu cả nhạc vào bản ghi";
+    public string ChkBackingToCable => _isEn ? "Let the call hear the music" : "Cho người trong cuộc gọi nghe nhạc";
+    public string SectionNotes => _isEn ? "Your notes" : "Nốt bạn đang hát";
+    public string ChkCorrection => _isEn ? "Pull my voice onto the note" : "Kéo giọng về đúng nốt";
+    public string ChkCorrectionHelp => _isEn ? "A gentle nudge when you drift. Only your voice, never the music." : "Lệch một chút thì máy đỡ. Chỉ tác động lên giọng, không đụng tới nhạc.";
+    public string LblKey => _isEn ? "Key" : "Tông";
+    public string LblScale => _isEn ? "Scale" : "Điệu";
+    public string LblStrength => _isEn ? "Strength" : "Kéo mạnh";
+    public string LblRetune => _isEn ? "Takes" : "Kéo trong";
 
-    // Tab 1: Voice & Presets
-    public string SectionPresets => _isEn ? "Voice Presets" : "Bộ Preset giọng nói";
-    public string BadgeModified => _isEn ? "(Modified)" : "(Đã chỉnh)";
-    public string SectionDspControls => _isEn ? "Real-Time Studio DSP Rack" : "Tinh chỉnh hiệu ứng DSP thời gian thực";
-    public string BtnSaveNewPreset => _isEn ? "Save New" : "Lưu mới";
-    public string BtnDuplicatePreset => _isEn ? "Duplicate" : "Nhân bản";
-    public string BtnRenamePreset => _isEn ? "Rename" : "Đổi tên";
-    public string BtnDeletePreset => _isEn ? "Delete" : "Xóa";
-    public string BtnImportPreset => _isEn ? "Import JSON" : "Nhập JSON";
-    public string BtnExportPreset => _isEn ? "Export JSON" : "Xuất JSON";
-    public string BtnResetAllDsp => _isEn ? "Reset to Preset" : "Khôi phục Preset";
+    // Tiếng động
+    public string BtnAddSound => _isEn ? "Add your own" : "Thêm tiếng của bạn";
+    public string BtnStopSounds => _isEn ? "Stop all" : "Dừng hết";
+    public string SoundsHint => _isEn ? "Number keys work too. Your own sounds can be up to 10 seconds." : "Bấm phím số cũng được. Tiếng tự thêm dài tối đa 10 giây.";
+    public string LblBoardVolume => _isEn ? "Volume" : "To nhỏ";
+    public string ChkBoardToRecord => _isEn ? "Record the sounds too" : "Thu cả tiếng động vào bản ghi";
+    public string ChkBoardToCable => _isEn ? "Let the call hear them" : "Cho người trong cuộc gọi nghe";
+    public string RemoveSound => _isEn ? "Remove this sound" : "Bỏ tiếng này";
 
-    public string LblInputGain => _isEn ? "Input Gain:" : "Độ lợi Mic (Gain):";
-    public string LblPitchShift => _isEn ? "Voice Pitch (±12 st):" : "Cao độ (Pitch ±12 st):";
-    public string LblNoiseGate => _isEn ? "Noise Gate" : "Lọc ồn nền (Gate)";
-    public string LblDeEsser => _isEn ? "Dynamic De-Esser (Tame harsh 'S' sounds)" : "Khử chói âm gió (De-Esser cho mic phổ thông)";
-    public string ChkAutoFormant => _isEn ? "Auto Formant Keep (Anti-Chipmunk pitch)" : "Giữ âm sắc tự nhiên (Chống giọng chuột)";
-    public string LblTimbreTilt => _isEn ? "Timbre (-6 Warm ↔ +6 Bright):" : "Âm sắc Timbre (-6 ↔ +6):";
-    public string LblCharacterMode => _isEn ? "Voice Character Mode:" : "Âm sắc đặc biệt (Character Mode):";
-    public string SectionEq => _isEn ? "3-Band Studio Equalizer (EQ)" : "Bộ cân bằng âm sắc 3 dải (3-Band Studio EQ)";
-    public string LblEqLow => _isEn ? "Low (140 Hz)" : "Trầm (Low 140Hz)";
-    public string LblEqMid => _isEn ? "Mid (1.2 kHz)" : "Trung (Mid 1.2kHz)";
-    public string LblEqHigh => _isEn ? "High (4.2 kHz)" : "Cao (High 4.2kHz)";
-    public string SectionCompressor => _isEn ? "Vocal Compressor" : "Nén động lực (Compressor)";
-    public string LblCompThreshold => _isEn ? "Threshold:" : "Ngưỡng (Threshold):";
-    public string LblCompRatio => _isEn ? "Ratio:" : "Tỷ lệ nén (Ratio):";
-    public string SectionSpaceFx => _isEn ? "Spatial Effects (Echo & Reverb)" : "Vang không gian (Echo & Reverb)";
-    public string LblEchoWet => _isEn ? "Echo Mix (0–50%):" : "Độ trộn Echo (0–50%):";
-    public string LblEchoDelay => _isEn ? "Echo Delay (50–500 ms):" : "Độ trễ Echo (50–500 ms):";
-    public string LblEchoFeedback => _isEn ? "Echo Feedback (0–55%):" : "Độ lặp Echo Feedback (0–55%):";
-    public string LblReverbWet => _isEn ? "Studio Reverb (0–50%):" : "Độ vang Reverb (0–50%):";
+    // Bản thu
+    public string BtnConvertFile => _isEn ? "Change the voice in a file…" : "Đổi giọng một tệp…";
+    public string BtnOpenRecFolder => _isEn ? "Open folder" : "Mở thư mục";
+    public string BtnChangeRecFolder => _isEn ? "Change folder…" : "Đổi chỗ lưu…";
+    public string EmptyRecordings => _isEn ? "No recordings yet" : "Chưa có bản thu nào";
+    public string EmptyRecordingsHint => _isEn ? "Press Record on the left to capture your changed voice. Or drop a WAV or MP3 file here to change its voice." : "Bấm Ghi âm ở bên trái để thu giọng đã đổi. Hoặc kéo một tệp WAV, MP3 thả vào đây để đổi giọng cho nó.";
+    public string BtnCancel => _isEn ? "Stop" : "Dừng";
+    public string PartialTitle => _isEn ? "Last time things stopped midway. One take was left unfinished." : "Lần trước máy tắt giữa chừng, còn một bản thu dở.";
+    public string BtnRecover => _isEn ? "Recover it" : "Cứu lại";
+    public string BtnDiscard => _isEn ? "Discard" : "Bỏ đi";
+    public string MenuRenameRec => _isEn ? "Rename" : "Đổi tên";
+    public string MenuReveal => _isEn ? "Show in folder" : "Xem trong thư mục";
+    public string MenuDeleteRec => _isEn ? "Delete" : "Xóa";
+    public string TipPlay => _isEn ? "Play" : "Nghe";
+    public string TipStop => _isEn ? "Stop" : "Dừng";
 
-    // Tab 2: Karaoke / Singing
-    public string SectionKaraoke => _isEn
-        ? "Local Karaoke Backing Player (WAV / MP3 — Drag & Drop supported)"
-        : "Nhạc nền Karaoke nội bộ (WAV / MP3 — Hỗ trợ kéo thả tệp)";
-    public string BtnPickTrack => _isEn ? "Open Track (.wav/.mp3)..." : "Chọn Nhạc nền (.wav/.mp3)...";
-    public string BtnPickLrc => _isEn ? "Load Lyrics (.lrc)..." : "Nạp Lời (.lrc)...";
-    public string BtnLoadPracticeTrack => _isEn ? "🎹 C Major Practice + LRC" : "🎹 Nhạc luyện thanh C Major + LRC";
-    public string BtnStopTrack => _isEn ? "⏹ Stop" : "⏹ Dừng";
-    public string LblBackingVolume => _isEn ? "Backing Track Volume:" : "Âm lượng Nhạc nền:";
-    public string ChkBackingToCable => _isEn
-        ? "Send backing track to Virtual Cable (Discord/Meet — default OFF)"
-        : "Đưa nhạc nền vào Virtual Cable (Discord/Meet — mặc định TẮT)";
-    public string ChkBackingToRecord => _isEn
-        ? "Mix backing track into WAV Recording (default OFF)"
-        : "Trộn nhạc nền cùng giọng hát vào tệp Ghi âm WAV (mặc định TẮT)";
+    // Gọi nhóm
+    public string CallsTitle => _isEn ? "Use this voice on calls" : "Dùng giọng này khi gọi";
+    public string CallsIntro => _isEn ? "Discord, Meet and Zoom only listen to a mic. A virtual cable pretends to be that mic and carries your changed voice." : "Discord, Meet hay Zoom chỉ nhận tiếng từ một cái mic. Dây cáp ảo giả làm cái mic đó và chuyển giọng đã đổi sang.";
+    public string ChkSendToCall => _isEn ? "Send my voice to the call" : "Gửi giọng vào cuộc gọi";
+    public string LblCable => _isEn ? "Through" : "Đi qua";
+    public string StepsTitle => _isEn ? "How to" : "Cách làm";
+    public string BtnPickCable => _isEn ? "Pick it for me" : "Chọn giúp tôi";
+    public string BtnProbeCable => _isEn ? "Test the cable" : "Thử cáp";
+    public string BtnGetCable => _isEn ? "Go to the VB-CABLE site" : "Tới trang tải VB-CABLE";
 
-    public string SectionPitchCorrection => _isEn
-        ? "Monophonic Singing Pitch Correction"
-        : "Chỉnh cao độ giọng hát (Monophonic Pitch Correction)";
-    public string PitchCorrectionDesc => _isEn
-        ? "Gently nudges voiced notes toward your chosen musical scale in real time (voice only; automatically bypasses breath/unvoiced consonants & backing music)."
-        : "Giữ nốt giọng hát theo thang âm thời gian thực (chỉ xử lý giọng hát, tự động bỏ qua âm gió/vô thanh và không can thiệp nhạc nền).";
-    public string ChkPitchCorrection => _isEn ? "Enable Monophonic Pitch Correction" : "Bật Chỉnh cao độ đơn âm (Pitch Correction)";
-    public string LblMusicalKey => _isEn ? "Root Key:" : "Khóa nhạc (Root Key):";
-    public string LblMusicalScale => _isEn ? "Musical Scale:" : "Thang âm (Scale):";
-    public string LblCorrectionStrength => _isEn ? "Correction Strength:" : "Độ mạnh hiệu chỉnh (Strength):";
-    public string LblCorrectionRetune => _isEn ? "Retune Speed (30–250 ms):" : "Tốc độ hội tụ nốt (Retune 30–250 ms):";
-    public string SingingTip => _isEn
-        ? "Tip: Wear wired headphones while singing for the lowest round-trip monitoring delay."
-        : "Mẹo: Đeo tai nghe có dây khi hát để đạt độ trễ thấp nhất.";
+    // Cài đặt
+    public string LblTheme => _isEn ? "Background" : "Nền";
+    public string LblLanguage => _isEn ? "Language" : "Ngôn ngữ";
+    public string LblQuality => _isEn ? "Processing" : "Cách xử lý";
+    public string QualityHelp => _isEn ? "Fast follows your speech closely. Steady avoids stutter on slow computers." : "Nhanh thì nghe sát lời nói hơn. Chắc chắn thì đỡ khựng trên máy yếu.";
+    public string LblMonitorVolume => _isEn ? "Headphones" : "Tai nghe to nhỏ";
+    public string SectionShortcuts => _isEn ? "Shortcuts that work anywhere" : "Phím tắt dùng ở mọi nơi";
+    public string LblHotkeyLive => _isEn ? "Mic on or off" : "Bật tắt mic";
+    public string LblHotkeyMute => _isEn ? "Mute" : "Im lặng";
+    public string SectionWindow => _isEn ? "Window" : "Cửa sổ";
+    public string ChkTray => _isEn ? "Closing keeps it next to the clock" : "Bấm đóng thì thu xuống cạnh đồng hồ";
+    public string ChkStartup => _isEn ? "Open with Windows" : "Mở cùng Windows";
+    public string ChkStartupHelp => _isEn ? "The mic stays off when it opens." : "Mở lên thì mic vẫn tắt.";
+    public string ChkReduceMotion => _isEn ? "Less movement" : "Bớt chuyển động";
+    public string SectionHealth => _isEn ? "How things look" : "Máy đang thế nào";
+    public string BtnReport => _isEn ? "Save a problem report…" : "Lưu báo cáo lỗi…";
+    public string SectionData => _isEn ? "Your settings" : "Cài đặt của bạn";
+    public string BtnBackup => _isEn ? "Back up…" : "Sao lưu…";
+    public string BtnRestore => _isEn ? "Open a backup…" : "Mở bản sao lưu…";
+    public string BtnReset => _isEn ? "Start over" : "Đặt lại từ đầu";
+    public string BtnExit => _isEn ? "Quit" : "Thoát hẳn";
+    public string AboutText => _isEn ? "Runs entirely on your computer and sends nothing anywhere. Open source under the MIT license. Audio by NAudio, type set in Paytone One and K2D." : "Chạy hoàn toàn trên máy bạn, không gửi tiếng hay dữ liệu đi đâu. Mã nguồn mở theo giấy phép MIT. Âm thanh dùng NAudio, chữ dùng Paytone One và K2D.";
 
-    // Tab 3: Soundboard
-    public string SectionSoundboard => _isEn
-        ? "Original Studio Soundboard (3 Synthesized Royalty-Free Clips)"
-        : "Bảng hiệu ứng âm thanh gốc (3 Original Studio Sounds)";
-    public string SoundboardDesc => _isEn
-        ? "100% mathematically synthesized original sounds; works offline even when Mic is OFF, bounded to 3 voices + -1 dBFS limiter."
-        : "Tổng hợp toán học 100% bản quyền sạch; nghe thử được ngay cả khi tắt Mic, giới hạn 3 luồng đồng thời + Limiter -1 dBFS.";
-    public string BtnStopAllSounds => _isEn ? "⏹ Stop All Sounds" : "⏹ Dừng tất cả hiệu ứng";
-    public string LblBoardVolume => _isEn ? "Soundboard Volume:" : "Âm lượng Soundboard:";
-    public string ChkBoardToCable => _isEn
-        ? "Send Soundboard to Virtual Cable (Discord/Meet — default OFF)"
-        : "Gửi âm thanh Soundboard sang Virtual Cable (Discord/Meet — mặc định TẮT)";
-    public string ChkBoardToRecord => _isEn
-        ? "Include Soundboard in WAV Recording (default OFF)"
-        : "Ghi âm thanh Soundboard vào tệp Ghi âm WAV (mặc định TẮT)";
-
-    // Tab 4: Recordings, Health Check & Virtual Cable
-    public string SectionRecordings => _isEn ? "Your Saved WAV Recordings" : "Bản thu âm WAV của bạn";
-    public string BtnChangeRecFolder => _isEn ? "Change Folder..." : "Đổi thư mục lưu...";
-    public string BtnOpenRecFolder => _isEn ? "Open in Explorer" : "Mở thư mục";
-    public string PartialRecoveryHeader => _isEn
-        ? "Unfinished recording (.wav.partial) found from an interrupted session:"
-        : "Phát hiện bản thu chưa hoàn tất (.wav.partial) từ phiên bị gián đoạn:";
-    public string BtnRecoverWav => _isEn ? "Recover WAV" : "Khôi phục WAV";
-    public string BtnPlayStopRec => _isEn ? "▶ Play / Stop" : "▶ Nghe / Dừng";
-    public string BtnRevealRecFile => _isEn ? "Reveal" : "Mở tệp";
-    public string EmptyRecordingsHint => _isEn
-        ? "No recordings yet. Click 'Start Live' then 'Record WAV' to save crystal-clear 48 kHz audio."
-        : "Chưa có bản thu nào. Hãy bấm 'Bắt đầu Live' rồi bấm 'Ghi âm WAV' để lưu bản thu 48 kHz.";
-
-    public string SectionHealthCheck => _isEn ? "Audio Route Health Check" : "Kiểm tra sức khỏe đường âm thanh (Health Check)";
-    public string SectionVirtualCable => _isEn ? "Virtual Mic Routing (Discord / Google Meet)" : "Kết nối Virtual Mic vào Discord / Google Meet";
-    public string ChkVirtualRoute => _isEn
-        ? "Enable Virtual Mic Route (Render -> External Virtual Cable)"
-        : "Đưa giọng đã xử lý qua đường Virtual Mic (Render -> Virtual Cable)";
-    public string BtnAutoPickCable => _isEn ? "Auto-pick CABLE Input" : "Tự chọn CABLE Input";
-    public string BtnProbeCable => _isEn ? "Probe CABLE Output Receiver (3.5s)" : "Kiểm tra thu thử CABLE Output (3.5s)";
-    public string BtnOpenVbCableUrl => _isEn ? "Open Official VB-CABLE Download Page" : "Mở trang tải VB-CABLE chính thức";
-
-    // Tab 5: Settings
-    public string SectionSettings => _isEn ? "System, Appearance & Low-Spec Performance" : "Cài đặt Hệ thống, Giao diện & Hiệu năng";
-    public string LblQualityMode => _isEn ? "Performance / Buffer Mode:" : "Chế độ Hiệu năng / Buffer:";
-    public string LblTheme => _isEn ? "App Theme:" : "Giao diện (Theme):";
-    public string LblLanguage => _isEn ? "Language:" : "Ngôn ngữ (Language):";
-    public string LblMonitorVolume => _isEn ? "Headphone Monitor Volume:" : "Âm lượng Nghe thử Tai nghe (Monitor Volume):";
-    public string LblGlobalHotkey => _isEn ? "Global Start / Stop Live Hotkey:" : "Phím tắt toàn cục Bắt đầu / Dừng Live:";
-    public string LblGlobalMuteHotkey => _isEn ? "Global Master Mute Hotkey (In-Game):" : "Phím tắt toàn cục Tắt tiếng tổng (Khi chơi game):";
-    public string ChkMinimizeTray => _isEn
-        ? "Minimize to System Tray when closing main window"
-        : "Thu nhỏ xuống khay hệ thống (System Tray) khi bấm đóng cửa sổ";
-    public string ChkStartWindows => _isEn
-        ? "Launch with Windows in safe OFF mode (never auto-opens Mic — default OFF)"
-        : "Khởi động cùng Windows ở chế độ OFF an toàn (không tự bật Mic — mặc định TẮT)";
-    public string ChkReduceMotion => _isEn
-        ? "Reduce UI motion & popup animations"
-        : "Giảm hiệu ứng chuyển động giao diện (Reduce Motion)";
-    public string BtnBackupSettings => _isEn ? "Backup Settings (.json)..." : "Sao lưu Cài đặt (.json)...";
-    public string BtnRestoreSettings => _isEn ? "Restore Settings (.json)..." : "Khôi phục Cài đặt (.json)...";
-    public string BtnExportDiagnostics => _isEn ? "Export Redacted Diagnostics (.txt)..." : "Xuất Báo cáo Chẩn đoán ẩn danh (.txt)...";
-    public string BtnFactoryReset => _isEn ? "Reset Defaults" : "Đặt lại Mặc định gốc";
-    public string ExpanderDiagnostics => _isEn
-        ? "Technical Diagnostics & Open-Source Licenses (100% Offline / Zero Telemetry)"
-        : "Chẩn đoán kỹ thuật & Bản quyền phần mềm (100% Offline / Zero Telemetry)";
-
-    // Tray Menu
+    // Khay hệ thống
     public string TrayOpen => _isEn ? "Open Voice Studio" : "Mở Voice Studio";
-    public string TrayToggleLive => _isEn ? "Start / Stop Live" : "Bắt đầu / Dừng Live";
-    public string TrayToggleRecord => _isEn ? "Start / Stop WAV Recording" : "Bắt đầu / Dừng Ghi âm WAV";
-    public string TrayToggleMute => _isEn ? "Toggle Master Mute" : "Tắt / Bật tiếng tổng";
-    public string TrayExit => _isEn ? "Quit Voice Studio" : "Thoát hẳn ứng dụng";
+    public string TrayToggleLive => _isEn ? "Mic on or off" : "Bật hoặc tắt mic";
+    public string TrayToggleRecord => _isEn ? "Record or stop" : "Ghi hoặc dừng ghi";
+    public string TrayToggleMute => _isEn ? "Mute" : "Im lặng";
+    public string TrayExit => _isEn ? "Quit" : "Thoát hẳn";
 }

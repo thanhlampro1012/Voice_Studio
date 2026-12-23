@@ -44,13 +44,13 @@ public sealed partial class LrcDocument
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
-            throw new FileNotFoundException("Không tìm thấy tệp lời bài hát LRC.", filePath);
+            throw new FileNotFoundException("Không thấy tệp lời này nữa.", filePath);
         }
 
         var info = new FileInfo(filePath);
         if (info.Length > MaxLrcBytes)
         {
-            throw new InvalidDataException("Tệp LRC vượt quá giới hạn an toàn 512 KiB.");
+            throw new InvalidDataException("Tệp lời quá lớn.");
         }
 
         var text = File.ReadAllText(filePath, Encoding.UTF8);
@@ -66,7 +66,7 @@ public sealed partial class LrcDocument
 
         if (Encoding.UTF8.GetByteCount(rawContent) > MaxLrcBytes)
         {
-            throw new InvalidDataException("Nội dung LRC vượt quá giới hạn 512 KiB.");
+            throw new InvalidDataException("Tệp lời quá lớn.");
         }
 
         string? title = null;

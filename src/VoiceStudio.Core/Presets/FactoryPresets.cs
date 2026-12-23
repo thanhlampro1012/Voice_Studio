@@ -3,7 +3,7 @@ using VoiceStudio.Core.Contracts;
 namespace VoiceStudio.Core.Presets;
 
 /// <summary>
-/// Read-only catalog of the 6 P0 Factory Presets defined in docs/01_PRODUCT.md & docs/08_CONTRACTS.md.
+/// Read-only catalog of the built-in voices defined in docs/01_PRODUCT.md & docs/08_CONTRACTS.md.
 /// </summary>
 public static class FactoryPresets
 {
@@ -13,13 +13,16 @@ public static class FactoryPresets
     public const string RobotId = "factory-robot";
     public const string RadioId = "factory-radio";
     public const string KaraokeId = "factory-karaoke";
+    public const string SquirrelId = "factory-squirrel";
+    public const string GiantId = "factory-giant";
+    public const string CaveId = "factory-cave";
 
     private static readonly IReadOnlyList<PresetDefinition> AllPresets =
     [
         new(
             Id: CleanId,
-            Name: "Clean (Tự nhiên)",
-            Description: "Giọng rõ sạch, lọc ồn nhẹ, cân bằng âm lượng tự nhiên cho gọi thoại & học online.",
+            Name: "Giọng thật",
+            Description: "Vẫn là bạn, chỉ bớt tiếng ồn xung quanh.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -40,8 +43,8 @@ public static class FactoryPresets
             }),
         new(
             Id: DeepId,
-            Name: "Deep (Trầm ấm)",
-            Description: "Hạ -3 bán âm và tăng dải trầm +2 dB cho giọng dày, ấm kiểu phát thanh.",
+            Name: "Trầm",
+            Description: "Dày và ấm, như người đọc radio lúc nửa đêm.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -62,8 +65,8 @@ public static class FactoryPresets
             }),
         new(
             Id: BrightId,
-            Name: "Bright (Sáng rõ)",
-            Description: "Nâng +3 bán âm và dải cao +2 dB giúp giọng sáng, tươi và nổi bật trong game.",
+            Name: "Trong",
+            Description: "Cao và tươi, nghe trẻ ra vài tuổi.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -84,8 +87,8 @@ public static class FactoryPresets
             }),
         new(
             Id: RobotId,
-            Name: "Robot (Giọng máy)",
-            Description: "Biến điệu vòng (Ring Modulation <= 50%) tạo âm sắc kim loại rõ chữ, độ trễ cực thấp.",
+            Name: "Rô-bốt",
+            Description: "Rung như loa kim loại mà vẫn nghe rõ chữ.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -106,8 +109,8 @@ public static class FactoryPresets
             }),
         new(
             Id: RadioId,
-            Name: "Radio (Bộ đàm)",
-            Description: "Lọc thông dải 320–3200 Hz kết hợp nén chặt tạo chất giọng bộ đàm chiến thuật.",
+            Name: "Bộ đàm",
+            Description: "Hẹp và rè, như đang gọi về chỉ huy.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -128,8 +131,8 @@ public static class FactoryPresets
             }),
         new(
             Id: KaraokeId,
-            Name: "Karaoke (Phòng thu hát)",
-            Description: "Vang Reverb 18% + Echo 12% mượt mà; có thể bật thêm Chỉnh cao độ (Pitch Correction).",
+            Name: "Karaoke",
+            Description: "Có độ vang của phòng hát.",
             IsFactory: true,
             Voice: new VoiceSettings
             {
@@ -155,6 +158,62 @@ public static class FactoryPresets
                     Strength = 0.65,
                     RetuneMs = 85.0
                 }
+            }),
+        new(
+            Id: SquirrelId,
+            Name: "Sóc",
+            Description: "Nhỏ xíu, nói nhanh cũng thành dễ thương.",
+            IsFactory: true,
+            Voice: new VoiceSettings
+            {
+                InputGainDb = 0.5,
+                PitchSemitones = 7.0,
+                GateThresholdDb = -53.0,
+                EqLowDb = -3.0,
+                EqMidDb = 0.5,
+                EqHighDb = 1.0,
+                CompressorRatio = 2.4,
+                CharacterMode = "normal",
+                AutoFormantKeep = false,
+                TimbreTiltDb = 1.0
+            }),
+        new(
+            Id: GiantId,
+            Name: "Khổng lồ",
+            Description: "Chậm rãi, to đùng, hơi đáng sợ.",
+            IsFactory: true,
+            Voice: new VoiceSettings
+            {
+                InputGainDb = 1.0,
+                PitchSemitones = -7.0,
+                GateThresholdDb = -53.0,
+                EqLowDb = 4.0,
+                EqMidDb = 0.5,
+                EqHighDb = -1.0,
+                CompressorThresholdDb = -20.0,
+                CompressorRatio = 3.0,
+                ReverbWet = 0.08,
+                CharacterMode = "normal",
+                AutoFormantKeep = false,
+                TimbreTiltDb = -1.5
+            }),
+        new(
+            Id: CaveId,
+            Name: "Trong hang",
+            Description: "Nói một câu, vách đá nhắc lại ba câu.",
+            IsFactory: true,
+            Voice: new VoiceSettings
+            {
+                PitchSemitones = -1.0,
+                GateThresholdDb = -54.0,
+                EqLowDb = 1.0,
+                EqHighDb = -2.0,
+                CompressorRatio = 2.2,
+                EchoDelayMs = 290.0,
+                EchoFeedback = 0.45,
+                EchoWet = 0.34,
+                ReverbWet = 0.38,
+                CharacterMode = "normal"
             })
     ];
 

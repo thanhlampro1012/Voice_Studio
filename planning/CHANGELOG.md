@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- **0.10.0-rc.1, 2026-12-23 (IN REVIEW):**
+  - Giao diện làm lại từ đầu: bên trái là gương mặt của giọng đang chọn, bên phải là sáu tab chữ. Mỗi giọng có màu và mặt riêng, miệng mở theo tiếng, kéo mặt để đổi cao thấp.
+  - Thêm ba giọng (Sóc, Khổng lồ, Trong hang), bảy tiếng động, tiếng động tự thêm, đổi giọng cả một tệp, đổi tên bản thu, vệt nốt và phần trăm đúng nốt khi hát.
+  - Viết lại mọi câu chữ tiếng Việt và tiếng Anh cho dễ hiểu.
+  - Sửa lỗi: làm mới danh sách thiết bị khiến app quên tai nghe đã chọn và có thể treo; đổi ngôn ngữ làm mất lựa chọn trong hộp chọn.
+  - 92 test tự động đều đạt. Chưa thử với mic, tai nghe và cáp ảo thật.
 - **M5 Complete Studio Polish Release Candidate 3 (`0.9.8-rc.3`, `feat/M5-rc3-complete-studio-github`) — 2026-12-18 (IN REVIEW):**
   - **DSP & Offline Studio Additions (Pha 1):** Added zero-latency (`0 ms`, `0 B` alloc) Anti-Chipmunk Formant & Timbre Tilt Compensator (`AutoFormantKeep` + `TimbreTiltDb` `-6..+6 dB`) in `VoiceDspGraph`, instant zero-mic RAM re-synthesis (`QuickCheckController.ReprocessWetBuffer`) when switching presets/sliders after capture, and 100% royalty-free procedural 16s C Major practice track + bilingual LRC synthesizer (`VocalPracticeTrackSynthesizer` + `KaraokeBackingEngine.TryLoadSynthesizedTrack`).
   - **OS Polish, Tray Reliability & Dual Global Hotkeys (Pha 2):** Generated first-party multi-size `assets/icons/voicestudio.ico` + `PROVENANCE.md` embedded into `.exe` and WPF windows; fixed System Tray status/color synchronization on Recording & Master Mute changes, added Tray `Start / Stop WAV Recording` action & `TaskbarCreated` auto-recovery when `explorer.exe` restarts; upgraded `SingleInstanceGuard` with per-user `EventWaitHandle` wakeup to restore the main window from Tray on second launch (`SYS-02`); added independent **Global Master Mute Hotkey** (`MuteHotkey`) alongside Start/Stop Live with cross-conflict protection.

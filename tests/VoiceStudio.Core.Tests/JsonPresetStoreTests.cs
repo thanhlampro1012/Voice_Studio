@@ -36,7 +36,7 @@ public sealed class JsonPresetStoreTests : IDisposable
         // Reload via fresh store instance (simulates app restart V-14)
         var freshStore = new JsonPresetStore(_tempDir);
         var all = freshStore.LoadAll();
-        Assert.Equal(7, all.Count); // 6 factory + 1 user
+        Assert.Equal(FactoryPresets.GetAll().Count + 1, all.Count);
 
         var loadedUser = Assert.Single(all, p => !p.IsFactory);
         Assert.Contains("Giọng Hát Phòng Thu Ấm Áp", loadedUser.Name, StringComparison.Ordinal);
@@ -49,7 +49,7 @@ public sealed class JsonPresetStoreTests : IDisposable
 
         // Delete user preset succeeds
         Assert.True(freshStore.DeleteUserPreset(savedId));
-        Assert.Equal(6, freshStore.LoadAll().Count);
+        Assert.Equal(FactoryPresets.GetAll().Count, freshStore.LoadAll().Count);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class JsonPresetStoreTests : IDisposable
         var badFile = Path.Combine(_tempDir, $"{Guid.NewGuid():D}.json");
         File.WriteAllText(badFile, "{ broken json");
         var loaded = store.LoadAll();
-        Assert.Equal(6, loaded.Count);
+        Assert.Equal(FactoryPresets.GetAll().Count, loaded.Count);
         Assert.False(File.Exists(badFile));
     }
 

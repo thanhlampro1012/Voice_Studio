@@ -783,7 +783,7 @@ public sealed class WasapiAudioSession : IAudioSession
         if (e.Kind == DeviceChangeKind.DefaultChanged)
         {
             // Retain explicit endpoint ID; NEVER auto-switch to speakers (docs/03_ARCHITECTURE.md & V-08)
-            _defaultChangedWarning = "Thiết bị âm thanh mặc định của Windows vừa thay đổi. Voice Studio vẫn giữ nguyên thiết bị bạn đã chọn để tránh phát nhầm ra loa ngoài.";
+            _defaultChangedWarning = "Windows vừa đổi loa hoặc mic mặc định. Voice Studio vẫn dùng thiết bị bạn đã chọn.";
             _logger?.Warn(_defaultChangedWarning);
             RuntimeWarning?.Invoke(this, _defaultChangedWarning);
             return;
@@ -800,7 +800,7 @@ public sealed class WasapiAudioSession : IAudioSession
             {
                 _ = HandleRuntimeDeviceFaultAsync(
                     AudioErrorCode.DeviceMissing,
-                    "Thiết bị âm thanh đang sử dụng đã bị ngắt kết nối. Phiên Live đã tự động dừng an toàn.");
+                    "Thiết bị vừa bị rút ra nên mic đã tắt.");
             }
         }
     }

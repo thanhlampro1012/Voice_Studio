@@ -28,13 +28,18 @@ public sealed class PitchCorrectionSettings
     [JsonPropertyName("retuneMs")]
     public double RetuneMs { get; set; } = 100.0;
 
+    /// <summary>Chỉ dò nốt để vẽ lên màn hình, không kéo giọng về nốt. Không lưu vào tệp cài đặt.</summary>
+    [JsonIgnore]
+    public bool TrackOnly { get; set; }
+
     public PitchCorrectionSettings Clone() => new()
     {
         Enabled = Enabled,
         Key = Key,
         Scale = Scale,
         Strength = Strength,
-        RetuneMs = RetuneMs
+        RetuneMs = RetuneMs,
+        TrackOnly = TrackOnly
     };
 }
 

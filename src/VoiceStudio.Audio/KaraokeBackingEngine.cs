@@ -73,7 +73,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
             LastError = AudioErrorCode.DecodeError;
-            LastErrorMessage = errorMessage = "Không tìm thấy tệp nhạc nền đã chọn.";
+            LastErrorMessage = errorMessage = "Không thấy tệp nhạc này nữa.";
             return false;
         }
 
@@ -83,7 +83,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
             if (info.Length < 44 || info.Length > MaxTrackFileBytes)
             {
                 LastError = AudioErrorCode.DecodeError;
-                LastErrorMessage = errorMessage = "Kích thước tệp nhạc không hợp lệ hoặc vượt quá 512 MiB.";
+                LastErrorMessage = errorMessage = "Tệp nhạc quá lớn hoặc trống.";
                 return false;
             }
 
@@ -93,7 +93,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
             {
                 stream.Dispose();
                 LastError = AudioErrorCode.DecodeError;
-                LastErrorMessage = errorMessage = "Định dạng âm thanh trong tệp không được hỗ trợ.";
+                LastErrorMessage = errorMessage = "Không đọc được loại tệp này. Dùng WAV hoặc MP3.";
                 return false;
             }
 
@@ -129,14 +129,14 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
         {
             LastError = AudioErrorCode.DecodeError;
             LastErrorMessage = errorMessage =
-                $"Windows thiếu bộ giải mã Media Foundation cho tệp này (0x{comEx.HResult:X8}). Hãy dùng tệp WAV PCM hoặc cài Windows Media Feature Pack.";
+                $"Windows trên máy này không đọc được tệp nhạc (mã 0x{comEx.HResult:X8}). Thử một tệp WAV xem.";
             _logger?.Warn(errorMessage);
             return false;
         }
         catch (Exception ex)
         {
             LastError = AudioErrorCode.DecodeError;
-            LastErrorMessage = errorMessage = $"Không thể đọc tệp nhạc nền: {ex.Message}";
+            LastErrorMessage = errorMessage = $"Không mở được tệp nhạc: {ex.Message}";
             _logger?.Warn(errorMessage);
             return false;
         }
@@ -410,7 +410,7 @@ public sealed class KaraokeBackingEngine : IAuxiliaryAudioSource, IDisposable
         }
     }
 
-    private static WaveStream OpenValidatedWaveStream(string filePath)
+    internal static WaveStream OpenValidatedWaveStream(string filePath)
     {
         // Inspect file magic bytes instead of trusting extension (docs/03_ARCHITECTURE.md & V-11)
         Span<byte> header = stackalloc byte[12];

@@ -54,17 +54,17 @@ public static class VocalPracticeTrackSynthesizer
         }
 
         const string lrcVi = """
-            [00:00.00]♪ Hợp âm Đô Trưởng (C Major: Đô - Mi - Sol) — Thử hát nốt dài giữ hơi ♪
-            [00:04.00]♪ Hợp âm Sol Trưởng (G Major: Si - Rê - Sol) — Quan sát nốt trên Pitch Correction ♪
-            [00:08.00]♪ Hợp âm La Thứ (A Minor: La - Đô - Mi) — Cảm nhận độ vang Reverb & Echo ♪
-            [00:12.00]♪ Hợp âm Fa Trưởng (F Major: Fa - La - Đô) — Kết câu êm và không lo vỡ tiếng ♪
+            [00:00.00]Đô trưởng, ngân chữ a thật dài
+            [00:04.00]Son trưởng, nhìn vạch nốt mà giữ
+            [00:08.00]La Thứ, thả nhẹ xuống
+            [00:12.00]Fa trưởng, về đích nào
             """;
 
         const string lrcEn = """
-            [00:00.00]♪ C Major Chord (C4 - E4 - G4) — Sing a steady sustained vowel ♪
-            [00:04.00]♪ G Major Chord (B3 - D4 - G4) — Watch real-time Pitch Correction notes ♪
-            [00:08.00]♪ A Minor Chord (A3 - C4 - E4) — Hear smooth Vocal Reverb & Echo ♪
-            [00:12.00]♪ F Major Chord (F3 - A3 - C4) — Resolve gently with -1 dBFS safety ♪
+            [00:00.00]C Major, hold a long "ah"
+            [00:04.00]G Major, follow the note lines
+            [00:08.00]A Minor, ease down gently
+            [00:12.00]F Major, bring it home
             """;
 
         return (samples, LrcDocument.Parse(lrcVi), LrcDocument.Parse(lrcEn));

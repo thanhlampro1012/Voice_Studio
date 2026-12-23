@@ -15,71 +15,47 @@ public sealed class InverseBoolConverter : IValueConverter
         value is bool b ? !b : false;
 }
 
-public sealed class InverseBoolToVisibilityConverter : IValueConverter
+/// <summary>Hiện khi có giá trị: true, chuỗi khác rỗng hoặc đối tượng khác null. Tham số "not" để đảo lại.</summary>
+public sealed class ShowWhenConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true ? Visibility.Collapsed : Visibility.Visible;
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var on = value switch
+        {
+            null => false,
+            bool b => b,
+            string s => !string.IsNullOrWhiteSpace(s),
+            int n => n > 0,
+            _ => true
+        };
+        return on != (parameter as string == "not") ? Visibility.Visible : Visibility.Collapsed;
+    }
 
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is not Visibility.Visible;
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+public sealed class ColorToBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    {
+        var brush = new SolidColorBrush(value is Color c ? c : Colors.Transparent);
+        brush.Freeze();
+        return brush;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Chọn khóa màu theo mức độ của một mục kiểm tra máy.</summary>
 public sealed class HealthSeverityToBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush OkBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x46, 0xB9, 0xA8)));
-    private static readonly SolidColorBrush WarnBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xA9, 0x3C)));
-    private static readonly SolidColorBrush ErrBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0x53, 0x4B)));
-
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value switch
-    {
-        HealthSeverity.ActionRequired => ErrBrush,
-        HealthSeverity.Warning => WarnBrush,
-        _ => OkBrush
-    };
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-
-    private static SolidColorBrush Freeze(SolidColorBrush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
-}
-
-public sealed class StatusToneToBrushConverter : IValueConverter
-{
-    private static readonly SolidColorBrush OffBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x7A, 0x84, 0x94)));
-    private static readonly SolidColorBrush LiveBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x46, 0xB9, 0xA8)));
-    private static readonly SolidColorBrush MutedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0xA9, 0x3C)));
-    private static readonly SolidColorBrush DangerBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xE5, 0x53, 0x4B)));
-
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        (value as string) switch
+        Application.Current?.TryFindResource(value switch
         {
-            "live" => LiveBrush,
-            "muted" => MutedBrush,
-            "danger" => DangerBrush,
-            _ => OffBrush
-        };
+            HealthSeverity.ActionRequired => "DangerBrush",
+            HealthSeverity.Warning => "WarnBrush",
+            _ => "GoodBrush"
+        }) ?? Brushes.Gray;
 
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-
-    private static SolidColorBrush Freeze(SolidColorBrush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
-}
-
-public sealed class ReduceMotionToPopupAnimationConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true
-            ? System.Windows.Controls.Primitives.PopupAnimation.None
-            : System.Windows.Controls.Primitives.PopupAnimation.Fade;
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
-        Binding.DoNothing;
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

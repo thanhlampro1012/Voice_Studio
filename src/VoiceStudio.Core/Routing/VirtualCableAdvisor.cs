@@ -46,13 +46,13 @@ public static class VirtualCableAdvisor
                 IsVirtualCableDetected: true,
                 RecommendedRenderEndpoint: recommendedRender,
                 MatchingCaptureEndpoint: matchingCapture,
-                StatusSummaryVi: $"Đã phát hiện thiết bị cáp âm thanh ảo: {recommendedRender.FriendlyName}",
+                StatusSummaryVi: $"Đã thấy dây cáp ảo: {recommendedRender.FriendlyName}",
                 SetupStepsVi:
                 [
-                    $"1. Trong Voice Studio -> bật 'Đưa giọng qua Virtual Mic' và chọn đầu ra '{recommendedRender.FriendlyName}'.",
-                    $"2. Mở Discord / Google Meet / Zoom -> Cài đặt Âm thanh -> chọn Microphone đầu vào là '{captureLabel}'.",
-                    "3. Không đổi thiết bị Loa/Mic mặc định của Windows để tránh vọng tiếng hệ thống vào cuộc gọi.",
-                    "4. Bấm 'Bắt đầu Live' trong Voice Studio rồi thử thanh kiểm tra mic trong Discord/Meet."
+                    "Bật công tắc Gửi giọng vào cuộc gọi ở trên.",
+                    $"Trong Discord, Meet hay Zoom, vào phần âm thanh và chọn mic là {captureLabel}.",
+                    "Để nguyên loa và mic mặc định của Windows.",
+                    "Bấm Bật mic rồi nói thử."
                 ],
                 OfficialVendorUrl: VbCableOfficialUrl);
         }
@@ -61,12 +61,12 @@ public static class VirtualCableAdvisor
             IsVirtualCableDetected: false,
             RecommendedRenderEndpoint: null,
             MatchingCaptureEndpoint: null,
-            StatusSummaryVi: "Chưa cài Virtual Audio Cable — Chế độ thu âm, Karaoke, Soundboard và nghe thử A/B trên máy vẫn hoạt động đầy đủ.",
+            StatusSummaryVi: "Máy này chưa có dây cáp ảo.",
             SetupStepsVi:
             [
-                $"1. Nếu muốn đưa giọng đã chỉnh vào Discord / Google Meet, tải driver có chữ ký số từ trang chính thức: {VbCableOfficialUrl}",
-                "2. Giải nén và cài đặt theo hướng dẫn của nhà cung cấp (khởi động lại Windows nếu được yêu cầu).",
-                "3. Mở lại Voice Studio -> bấm 'Làm mới thiết bị', chọn đầu ra 'CABLE Input' và chọn Mic 'CABLE Output' trong Discord/Meet."
+                "Tải VB-CABLE miễn phí từ trang của nhà làm ra nó. Đây là phần mềm riêng, không đi kèm Voice Studio.",
+                "Giải nén, cài đặt, rồi khởi động lại máy nếu được hỏi.",
+                "Mở lại Voice Studio và quay lại trang này, phần còn lại sẽ tự hiện ra."
             ],
             OfficialVendorUrl: VbCableOfficialUrl);
     }

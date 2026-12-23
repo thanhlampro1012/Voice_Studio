@@ -102,7 +102,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.DeviceMissing,
-                "Vui lòng chọn thiết bị Microphone đầu vào trước khi bắt đầu.");
+                "Chưa chọn mic. Chọn một mic ở cuối cửa sổ trước đã.");
         }
 
         var inputDevice = captureDevices.FirstOrDefault(d =>
@@ -112,7 +112,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.DeviceMissing,
-                "Không tìm thấy hoặc không thể sử dụng Microphone đã chọn. Vui lòng kiểm tra kết nối thiết bị.");
+                "Không thấy mic đã chọn. Kiểm tra lại dây cắm rồi thử lại.");
         }
 
         AudioDeviceInfo? monitorDevice = null;
@@ -123,7 +123,7 @@ public static class RoutingValidator
                 return new RouteValidationResult(
                     false,
                     AudioErrorCode.DeviceMissing,
-                    "Đã bật Nghe thử (Monitor) nhưng chưa chọn tai nghe / thiết bị đầu ra.");
+                    "Chưa chọn tai nghe để nghe giọng mình.");
             }
 
             monitorDevice = renderDevices.FirstOrDefault(d =>
@@ -133,7 +133,7 @@ public static class RoutingValidator
                 return new RouteValidationResult(
                     false,
                     AudioErrorCode.DeviceMissing,
-                    "Thiết bị tai nghe Monitor không khả dụng.");
+                    "Không thấy tai nghe đã chọn.");
             }
         }
 
@@ -147,7 +147,7 @@ public static class RoutingValidator
                 return new RouteValidationResult(
                     false,
                     AudioErrorCode.DeviceMissing,
-                    "Đã bật đường Virtual Mic nhưng chưa chọn thiết bị đầu ra (ví dụ: CABLE Input).",
+                    "Chưa chọn dây cáp ảo để gửi giọng vào cuộc gọi.",
                     HasMissingVirtualCableWarning: !hasAnyVirtualCable);
             }
 
@@ -158,7 +158,7 @@ public static class RoutingValidator
                 return new RouteValidationResult(
                     false,
                     AudioErrorCode.DeviceMissing,
-                    "Thiết bị Virtual Cable đã chọn không khả dụng.",
+                    "Không thấy dây cáp ảo đã chọn.",
                     HasMissingVirtualCableWarning: !hasAnyVirtualCable);
             }
         }
@@ -170,7 +170,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.RouteLoop,
-                "Không thể chọn cùng một thiết bị đầu ra cho cả Monitor và Virtual Cable.");
+                "Tai nghe và dây cáp ảo đang là cùng một thiết bị. Chọn hai cái khác nhau.");
         }
 
         // Reject virtual cable feedback loop (e.g. Input = CABLE Output and Monitor/Cable = CABLE Input of same cable).
@@ -179,7 +179,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.RouteLoop,
-                "Phát hiện vòng lặp âm thanh (Feedback Loop): Microphone đầu vào và Monitor cùng thuộc một Virtual Cable.");
+                "Mic và tai nghe đang cùng nằm trên một dây cáp ảo, tiếng sẽ chạy vòng tròn. Chọn mic thật nhé.");
         }
 
         if (cableDevice is not null && IsSameVirtualCablePair(inputDevice.FriendlyName, cableDevice.FriendlyName))
@@ -187,7 +187,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.RouteLoop,
-                "Phát hiện vòng lặp âm thanh (Feedback Loop): Microphone đầu vào và Virtual Render cùng thuộc một Virtual Cable.");
+                "Mic đang chọn chính là đầu kia của dây cáp ảo, tiếng sẽ chạy vòng tròn. Chọn mic thật nhé.");
         }
 
         // Also advise if Monitor is routed into a Virtual Cable (V-08: Monitor should be headphones, not a virtual cable).
@@ -196,7 +196,7 @@ public static class RoutingValidator
             return new RouteValidationResult(
                 false,
                 AudioErrorCode.RouteLoop,
-                "Không nên chọn Virtual Cable làm thiết bị Monitor tai nghe. Hãy dùng mục Virtual Cable riêng cho Discord/Meet.");
+                "Dây cáp ảo không phải tai nghe. Chọn tai nghe thật để nghe giọng mình.");
         }
 
         var speakerWarning = monitorDevice is not null &&
@@ -209,7 +209,7 @@ public static class RoutingValidator
         return new RouteValidationResult(
             true,
             AudioErrorCode.None,
-            "Cấu hình đường âm thanh hợp lệ.",
+            "Đường tiếng ổn.",
             HasSpeakerFeedbackWarning: speakerWarning,
             HasMissingVirtualCableWarning: !hasAnyVirtualCable,
             HasBluetoothLatencyWarning: bluetoothWarning);

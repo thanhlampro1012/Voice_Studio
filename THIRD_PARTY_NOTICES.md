@@ -1,6 +1,6 @@
 # Third-Party Notices — Voice Studio
 
-Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`win-x64`). Below is the verified dependency, asset, and license inventory synchronized with `sbom.spdx.json` (`0.9.8-rc.3`).
+Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`win-x64`). Below is the verified dependency, asset, and license inventory synchronized with `sbom.spdx.json` (`0.10.0-rc.1`).
 
 ## Production Runtime Dependencies
 
@@ -16,7 +16,14 @@ Voice Studio is local-first offline Windows software targeting `.NET 10 LTS` (`w
 | Asset | Provenance | License | Notes |
 |---|---|---|---|
 | `assets/sounds/{chime,clap,beep}.wav` | `SoundboardSynthesizer.cs` + `assets/sounds/PROVENANCE.md` | CC0-1.0 | 100% mathematically synthesized original clips |
-| `assets/icons/voicestudio.ico` | `assets/icons/PROVENANCE.md` | CC0-1.0 | 100% procedural multi-size studio microphone icon |
+| `assets/icons/voicestudio.ico` | `assets/icons/PROVENANCE.md` | CC0-1.0 | Squirrel face drawn by `VoiceFace.cs` |
+
+## Fonts (Embedded in `VoiceStudio.App.dll`)
+
+| Font | License | Source |
+|---|---|---|
+| Paytone One | SIL OFL 1.1 (`src/VoiceStudio.App/Fonts/PaytoneOne-OFL.txt`) | https://github.com/google/fonts/tree/main/ofl/paytoneone |
+| K2D Regular, SemiBold | SIL OFL 1.1 (`src/VoiceStudio.App/Fonts/K2D-OFL.txt`) | https://github.com/google/fonts/tree/main/ofl/k2d |
 
 ## Development & Test-Only Dependencies (Not Shipped in Release ZIPs)
 

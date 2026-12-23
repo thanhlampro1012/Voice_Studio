@@ -40,7 +40,7 @@ public sealed class VocalPracticeAndSettingsMigrationTests
 
         Assert.Equal(4, lrcVi.Lines.Count);
         Assert.Equal(4, lrcEn.Lines.Count);
-        Assert.Contains("Đô Trưởng", lrcVi.GetActiveLineAt(TimeSpan.FromSeconds(1.0)).CurrentLine?.Text ?? string.Empty);
+        Assert.Contains("Đô trưởng", lrcVi.GetActiveLineAt(TimeSpan.FromSeconds(1.0)).CurrentLine?.Text ?? string.Empty);
         Assert.Contains("A Minor", lrcEn.GetActiveLineAt(TimeSpan.FromSeconds(9.0)).CurrentLine?.Text ?? string.Empty);
     }
 

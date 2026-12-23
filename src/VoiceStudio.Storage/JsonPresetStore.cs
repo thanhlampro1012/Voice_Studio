@@ -100,7 +100,7 @@ public sealed class JsonPresetStore : IPresetStore
         var cleanId = NormalizeOrCreateUuid(preset.Id);
         var cleanName = ValidateAndTrimName(preset.Name);
         var cleanDesc = string.IsNullOrWhiteSpace(preset.Description)
-            ? "Preset người dùng"
+            ? "Giọng của bạn"
             : preset.Description.Trim();
         if (cleanDesc.Length > 160)
         {
@@ -117,7 +117,7 @@ public sealed class JsonPresetStore : IPresetStore
             var existingCount = Directory.GetFiles(_presetsDirectory, "*.json").Length;
             if (existingCount >= MaxUserPresets)
             {
-                throw new InvalidOperationException($"Đã đạt giới hạn tối đa {MaxUserPresets} preset người dùng.");
+                throw new InvalidOperationException($"Đã có {MaxUserPresets} giọng rồi. Xóa bớt một giọng rồi lưu lại.");
             }
         }
 
@@ -161,13 +161,13 @@ public sealed class JsonPresetStore : IPresetStore
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            throw new InvalidDataException("Nội dung JSON preset trống.");
+            throw new InvalidDataException("Tệp giọng này trống.");
         }
 
         var byteCount = Encoding.UTF8.GetByteCount(json);
         if (byteCount > MaxImportBytes)
         {
-            throw new InvalidDataException($"File preset vượt quá giới hạn 256 KiB ({byteCount} bytes).");
+            throw new InvalidDataException("Tệp này quá lớn, không phải tệp giọng.");
         }
 
         // Always assign a fresh UUID on import if the file lacks one or collides with factory IDs
@@ -201,11 +201,11 @@ public sealed class JsonPresetStore : IPresetStore
     private static PresetDefinition ParseAndValidatePresetJson(string json, bool requireUuid)
     {
         var doc = JsonSerializer.Deserialize<PresetDocument>(json, JsonOpts)
-            ?? throw new InvalidDataException("Không thể đọc cấu trúc JSON preset.");
+            ?? throw new InvalidDataException("Không đọc được tệp giọng này.");
 
         if (doc.SchemaVersion != AppSettings.CurrentSchemaVersion)
         {
-            throw new InvalidDataException($"Phiên bản schema preset ({doc.SchemaVersion}) không tương thích.");
+            throw new InvalidDataException("Tệp giọng này được lưu từ bản Voice Studio mới hơn.");
         }
 
         string id;
@@ -213,7 +213,7 @@ public sealed class JsonPresetStore : IPresetStore
         {
             if (!Guid.TryParse(doc.Id, out var guid))
             {
-                throw new InvalidDataException("Preset ID không phải UUID hợp lệ.");
+                throw new InvalidDataException("Tệp giọng này có mã không đúng.");
             }
             id = guid.ToString("D");
         }
@@ -224,7 +224,7 @@ public sealed class JsonPresetStore : IPresetStore
 
         var name = ValidateAndTrimName(doc.Name);
         var voice = ValidateVoiceOrThrow(doc.Voice);
-        var desc = string.IsNullOrWhiteSpace(doc.Description) ? "Preset người dùng" : doc.Description.Trim();
+        var desc = string.IsNullOrWhiteSpace(doc.Description) ? "Giọng của bạn" : doc.Description.Trim();
         if (desc.Length > 160) desc = desc[..160];
 
         return new PresetDefinition(id, name, desc, IsFactory: false, voice);
@@ -234,7 +234,7 @@ public sealed class JsonPresetStore : IPresetStore
     {
         if (voice is null)
         {
-            throw new InvalidDataException("Preset thiếu cấu hình thông số giọng (voice).");
+            throw new InvalidDataException("Tệp này không có thông số giọng.");
         }
 
         var wrapper = AppSettings.CreateDefault();
@@ -242,7 +242,7 @@ public sealed class JsonPresetStore : IPresetStore
         var check = SettingsValidator.ValidateAndNormalize(wrapper);
         if (!check.IsValid)
         {
-            throw new InvalidDataException($"Thông số preset không hợp lệ: {check.Message}");
+            throw new InvalidDataException($"Thông số giọng không đúng: {check.Message}");
         }
 
         return check.Settings.Voice;
@@ -252,7 +252,7 @@ public sealed class JsonPresetStore : IPresetStore
     {
         if (string.IsNullOrWhiteSpace(rawName))
         {
-            throw new InvalidDataException("Tên preset không được để trống.");
+            throw new InvalidDataException("Tên giọng không được để trống.");
         }
 
         // Strip control chars while preserving full Vietnamese diacritics & spaces
@@ -268,7 +268,7 @@ public sealed class JsonPresetStore : IPresetStore
         var cleaned = sb.ToString().Trim();
         if (cleaned.Length == 0)
         {
-            throw new InvalidDataException("Tên preset không hợp lệ.");
+            throw new InvalidDataException("Tên giọng này không dùng được.");
         }
 
         return cleaned.Length > MaxPresetNameLength

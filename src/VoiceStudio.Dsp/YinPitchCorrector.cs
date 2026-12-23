@@ -70,8 +70,12 @@ public sealed class YinPitchCorrector
         ArgumentNullException.ThrowIfNull(settings);
 
         _sampleRate = Math.Clamp(sampleRate, 8000, 192000);
-        _enabled = settings.Enabled;
+        _enabled = settings.Enabled || settings.TrackOnly;
         _strength = (float)(double.IsFinite(settings.Strength) ? Math.Clamp(settings.Strength, 0.0, 1.0) : 0.5);
+        if (!settings.Enabled)
+        {
+            _strength = 0f;
+        }
 
         var retuneMs = double.IsFinite(settings.RetuneMs) ? Math.Clamp(settings.RetuneMs, 30.0, 250.0) : 100.0;
         _hopSamples = Math.Max(64, (int)(_sampleRate * 0.010)); // 10 ms analysis hop

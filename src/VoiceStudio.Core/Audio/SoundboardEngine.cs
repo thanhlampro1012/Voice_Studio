@@ -26,7 +26,34 @@ public sealed class SoundboardEngine : IAuxiliaryAudioSource
         }
     }
 
-    public IReadOnlyCollection<SoundboardClipInfo> Clips => _clips.Values;
+    public IReadOnlyCollection<SoundboardClipInfo> Clips
+    {
+        get
+        {
+            lock (_triggerLock)
+            {
+                return [.. _clips.Values];
+            }
+        }
+    }
+
+    /// <summary>Thêm tiếng của người dùng. Mẫu đã phải ở 48 kHz, một kênh.</summary>
+    public void AddClip(SoundboardClipInfo clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        lock (_triggerLock)
+        {
+            _clips[clip.Id] = clip;
+        }
+    }
+
+    public bool RemoveClip(string clipId)
+    {
+        lock (_triggerLock)
+        {
+            return _clips.Remove(clipId);
+        }
+    }
 
     public bool IsActive
     {
@@ -61,13 +88,13 @@ public sealed class SoundboardEngine : IAuxiliaryAudioSource
 
     public bool Trigger(string clipId)
     {
-        if (!_clips.TryGetValue(clipId, out var clip))
-        {
-            return false;
-        }
-
         lock (_triggerLock)
         {
+            if (!_clips.TryGetValue(clipId, out var clip))
+            {
+                return false;
+            }
+
             var chosenIdx = -1;
             var oldestSeq = long.MaxValue;
 

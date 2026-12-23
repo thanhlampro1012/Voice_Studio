@@ -59,7 +59,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         if (binding is null || string.IsNullOrWhiteSpace(binding.Key) ||
             string.Equals(binding.Key, "None", StringComparison.OrdinalIgnoreCase))
         {
-            statusMessage = isEn ? "Global hotkey: Disabled." : "Phím tắt toàn cục: Đang tắt.";
+            statusMessage = isEn ? "Not set." : "Chưa đặt.";
             return true;
         }
 
@@ -94,7 +94,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"Overriding standard system shortcut Ctrl+{keyUpper} is blocked."
-                : $"Không cho phép ghi đè phím tắt hệ thống thông dụng Ctrl+{keyUpper}.";
+                : $"Ctrl+{keyUpper} là phím quen dùng ở mọi nơi, chọn phím khác nhé.";
             return false;
         }
 
@@ -102,7 +102,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? "Cannot override Windows Alt+F4 shortcut."
-                : "Không thể chiếm phím tắt Alt+F4 của Windows.";
+                : "Alt+F4 là phím đóng cửa sổ của Windows.";
             return false;
         }
 
@@ -111,7 +111,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"Unsupported hotkey key '{keyUpper}'."
-                : $"Phím '{keyUpper}' không hợp lệ.";
+                : $"Không dùng được phím {keyUpper}.";
             return false;
         }
 
@@ -123,7 +123,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         normalizedLabel = string.Join("+", parts);
         statusMessage = isEn
             ? $"Global hotkey active: {normalizedLabel}"
-            : $"Đã bật phím tắt toàn cục: {normalizedLabel}";
+            : $"Bấm {normalizedLabel} ở bất cứ đâu.";
         return true;
     }
 
@@ -147,7 +147,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"'{label}' is already assigned to Global Master Mute."
-                : $"Tổ hợp '{label}' đang dùng cho Phím tắt Tắt tiếng tổng.";
+                : $"{label} đang dùng để im lặng rồi.";
             return false;
         }
 
@@ -155,7 +155,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? "Window handle is not ready for hotkey registration."
-                : "Cửa sổ chưa sẵn sàng để đăng ký phím tắt.";
+                : "Chưa đặt được phím, thử lại sau một chút.";
             return false;
         }
 
@@ -163,7 +163,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"Hotkey conflict: '{label}' is already in use by another application."
-                : "Xung đột phím tắt: Tổ hợp phím này đang được ứng dụng khác chiếm giữ.";
+                : "Ứng dụng khác đang giữ phím này.";
             return false;
         }
 
@@ -184,7 +184,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         if (label is null)
         {
             ActiveMuteBindingLabel = null;
-            statusMessage = isEn ? "Mute hotkey: Disabled." : "Phím tắt Tắt tiếng tổng: Đang tắt.";
+            statusMessage = isEn ? "Not set." : "Chưa đặt.";
             return true;
         }
 
@@ -193,7 +193,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"'{label}' is already assigned to Start/Stop Live."
-                : $"Tổ hợp '{label}' đang dùng cho Phím tắt Bắt đầu/Dừng Live.";
+                : $"{label} đang dùng để bật mic rồi.";
             return false;
         }
 
@@ -201,7 +201,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? "Window handle is not ready for hotkey registration."
-                : "Cửa sổ chưa sẵn sàng để đăng ký phím tắt.";
+                : "Chưa đặt được phím, thử lại sau một chút.";
             return false;
         }
 
@@ -209,7 +209,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         {
             statusMessage = isEn
                 ? $"Hotkey conflict: '{label}' is already in use by another application."
-                : "Xung đột phím tắt: Tổ hợp phím này đang được ứng dụng khác chiếm giữ.";
+                : "Ứng dụng khác đang giữ phím này.";
             return false;
         }
 
@@ -217,7 +217,7 @@ public sealed class GlobalHotkeyManager : IDisposable
         ActiveMuteBindingLabel = label;
         statusMessage = isEn
             ? $"Global Mute hotkey active: {label}"
-            : $"Đã bật phím tắt Tắt tiếng tổng: {label}";
+            : $"Bấm {label} ở bất cứ đâu.";
         return true;
     }
 

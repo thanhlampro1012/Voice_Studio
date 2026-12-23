@@ -11,7 +11,7 @@ public sealed class SoundboardAndRouteMixerTests
     public void SoundboardEngine_CapsPolyphonyAtThree_HandlesSpamTrigger_AndStaysWithinLimiter()
     {
         var board = new SoundboardEngine();
-        Assert.Equal(3, board.Clips.Count);
+        Assert.Equal(10, board.Clips.Count);
 
         // Spam trigger 20 times across all 3 sounds (V-13)
         string[] ids = [SoundboardSynthesizer.ChimeId, SoundboardSynthesizer.ClapId, SoundboardSynthesizer.BeepId];

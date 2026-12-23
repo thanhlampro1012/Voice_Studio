@@ -97,6 +97,57 @@ public sealed class RecordingIndexStore
         }
     }
 
+    /// <summary>Đổi tên bản thu cả trên đĩa lẫn trong danh sách. Trả về mục đã đổi, hoặc null nếu không tìm thấy.</summary>
+    public RecordingEntry? RenameEntry(string id, string newName)
+    {
+        var clean = string.Join(' ', (newName ?? string.Empty).Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
+        if (clean.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            clean = clean[..^4].TrimEnd();
+        }
+        if (clean.Length == 0)
+        {
+            throw new InvalidDataException("Tên không được để trống.");
+        }
+        if (clean.Length > 100)
+        {
+            clean = clean[..100];
+        }
+
+        lock (_sync)
+        {
+            var doc = LoadDocumentNoLock();
+            var match = doc.Entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (match is null || !File.Exists(match.FilePath))
+            {
+                return null;
+            }
+
+            var target = GetFreePath(Path.GetDirectoryName(match.FilePath)!, clean, match.FilePath);
+            if (!string.Equals(target, match.FilePath, StringComparison.Ordinal))
+            {
+                File.Move(match.FilePath, target);
+                match.FilePath = target;
+                match.FileName = Path.GetFileName(target);
+                SaveDocumentNoLock(doc);
+            }
+            return match;
+        }
+    }
+
+    /// <summary>Tìm tên WAV chưa ai dùng: "Tên.wav", "Tên 2.wav", "Tên 3.wav"…</summary>
+    public static string GetFreePath(string directory, string baseName, string? ownPath = null)
+    {
+        for (var n = 1; ; n++)
+        {
+            var path = Path.Combine(directory, n == 1 ? $"{baseName}.wav" : $"{baseName} {n}.wav");
+            if (!File.Exists(path) || string.Equals(path, ownPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return path;
+            }
+        }
+    }
+
     public IReadOnlyList<PartialRecordingCandidate> ScanPartialFiles(string? recordingDirectory)
     {
         var dir = string.IsNullOrWhiteSpace(recordingDirectory)

@@ -59,43 +59,41 @@ public static class AudioHealthCheckService
         {
             items.Add(MakeItem(
                 "mic", isEn,
-                "Microphone & Quyền truy cập", "Microphone & Permission",
+                "Mic", "Microphone",
                 HealthSeverity.ActionRequired,
-                "Bị chặn quyền Microphone", "Microphone permission denied",
-                "Mở Windows Settings -> Privacy & Security -> Microphone và cấp quyền cho ứng dụng desktop.",
-                "Open Windows Settings -> Privacy & Security -> Microphone and allow desktop apps."));
+                "Windows đang chặn mic", "Windows is blocking the microphone",
+                "Mở Cài đặt Windows, vào Quyền riêng tư và bảo mật, chọn Micrô, rồi cho phép ứng dụng máy tính dùng mic.",
+                "Open Windows Settings, go to Privacy and security, choose Microphone, then allow desktop apps."));
         }
         else if (micDev is null || !micDev.IsAvailable)
         {
             items.Add(MakeItem(
                 "mic", isEn,
-                "Microphone & Quyền truy cập", "Microphone & Permission",
+                "Mic", "Microphone",
                 HealthSeverity.ActionRequired,
-                "Chưa chọn hoặc không thấy Mic", "No valid Microphone selected",
-                "Hãy cắm Microphone và chọn đúng thiết bị ở thanh Input phía trên.",
-                "Connect a Microphone and select it in the top Input selector."));
+                "Không thấy mic nào", "No microphone found",
+                "Cắm mic vào máy rồi chọn nó ở cuối cửa sổ.",
+                "Plug one in, then pick it at the bottom of the window."));
         }
         else if (micDev.IsLikelyBluetooth || RoutingValidator.IsLikelyBluetoothName(micDev.FriendlyName))
         {
             items.Add(MakeItem(
                 "mic", isEn,
-                "Microphone & Quyền truy cập", "Microphone & Permission",
+                "Mic", "Microphone",
                 HealthSeverity.Warning,
-                $"Mic Bluetooth độ trễ cao: {micDev.FriendlyName}", $"High-latency Bluetooth Mic: {micDev.FriendlyName}",
-                "Chế độ Bluetooth Hands-Free thường trễ 120–250 ms và giảm băng thông âm thanh. Khuyến nghị dùng Mic có dây/USB cho Karaoke & Live.",
-                "Bluetooth Hands-Free profiles add 120–250 ms latency and narrow bandwidth. Wired/USB mics are recommended."));
+                $"{micDev.FriendlyName} nối qua Bluetooth", $"{micDev.FriendlyName} is on Bluetooth",
+                "Mic Bluetooth nghe trễ và kém rõ hơn. Khi hát hoặc nói trực tiếp nên dùng mic có dây.",
+                "Hands-Free Bluetooth sounds late and less clear. Use a wired mic for singing or live talk."));
         }
         else
         {
-            var fmtVi = (negotiatedInputFormat ?? micDev.NativeFormat)?.ToString() ?? "Sẵn sàng";
-            var fmtEn = (negotiatedInputFormat ?? micDev.NativeFormat)?.ToString() ?? "Ready";
             items.Add(MakeItem(
                 "mic", isEn,
-                "Microphone & Quyền truy cập", "Microphone & Permission",
+                "Mic", "Microphone",
                 HealthSeverity.Ok,
-                $"{micDev.FriendlyName} ({fmtVi})", $"{micDev.FriendlyName} ({fmtEn})",
-                "Thiết bị đầu vào hợp lệ. Mic chỉ mở khi bạn chủ động bấm Live hoặc Quick Check.",
-                "Valid capture endpoint. Microphone stays closed until you explicitly start Live or Quick Check."));
+                micDev.FriendlyName, micDev.FriendlyName,
+                "Mic chỉ mở khi bạn bấm Bật mic hoặc Thử 10 giây.",
+                "The mic only opens when you press Turn mic on or Try 10 seconds."));
         }
 
         // 2. Signal Level & Clipping Protection
@@ -103,27 +101,27 @@ public static class AudioHealthCheckService
         {
             items.Add(MakeItem(
                 "clip", isEn,
-                "Mức âm lượng & Chống vỡ tiếng", "Level & Clipping Guard",
+                "Độ to", "Loudness",
                 HealthSeverity.Warning,
-                $"Chạm ngưỡng Limiter ({meter.ClipCount} mẫu)", $"Limiter engaged ({meter.ClipCount} peaks)",
-                "Bộ giới hạn mềm -1 dBFS đã bảo vệ tai nghe không bị chói, nhưng bạn nên giảm Input Gain 2–4 dB để tiếng tự nhiên hơn.",
-                "The -1 dBFS smooth limiter protected your ears, but lowering Input Gain by 2–4 dB will improve dynamic headroom."));
+                $"Nói hơi to, đã chặn {meter.ClipCount} lần", $"A bit loud, held back {meter.ClipCount} times",
+                "Kéo thanh Độ to xuống 2 tới 4 dB, tiếng sẽ tự nhiên hơn.",
+                "Lower Loudness by 2 to 4 dB for a more natural sound."));
         }
         else
         {
             var levelVi = engineState == EngineState.Live
-                ? $"In {meter.InputPeakDbfs:F0} dBFS · Out {meter.OutputPeakDbfs:F0} dBFS · Limiter -1 dBFS bật"
-                : "Smooth Limiter -1 dBFS & De-Esser sẵn sàng";
+                ? $"Vào {meter.InputPeakDbfs:F0} dB, ra {meter.OutputPeakDbfs:F0} dB"
+                : "Ổn";
             var levelEn = engineState == EngineState.Live
-                ? $"In {meter.InputPeakDbfs:F0} dBFS · Out {meter.OutputPeakDbfs:F0} dBFS · -1 dBFS Limiter active"
-                : "Smooth -1 dBFS Limiter & De-Esser active";
+                ? $"In {meter.InputPeakDbfs:F0} dB, out {meter.OutputPeakDbfs:F0} dB"
+                : "Fine";
             items.Add(MakeItem(
                 "clip", isEn,
-                "Mức âm lượng & Chống vỡ tiếng", "Level & Clipping Guard",
+                "Độ to", "Loudness",
                 HealthSeverity.Ok,
                 levelVi, levelEn,
-                "Chuỗi DSP tự động khử xung đột biến, giảm chói âm gió và giữ đỉnh mẫu an toàn ở -1 dBFS.",
-                "DSP chain sanitizes spikes, tames harsh sibilance, and enforces a strict -1 dBFS safety ceiling."));
+                "Tiếng to quá sẽ tự được ghìm lại, không làm đau tai người nghe.",
+                "Anything too loud is held back so nobody gets hurt ears."));
         }
 
         // 3. Monitor Headphone, Speaker Feedback & Bluetooth Latency Check
@@ -134,51 +132,51 @@ public static class AudioHealthCheckService
         {
             items.Add(MakeItem(
                 "monitor", isEn,
-                "Nghe thử Tai nghe (Monitor)", "Headphone Monitor",
+                "Tai nghe", "Headphones",
                 HealthSeverity.Ok,
-                "Đang TẮT (An toàn chống hú loa)", "OFF (Safe against speaker feedback)",
-                "Chỉ bật Monitor khi đã đeo tai nghe có dây để nghe giọng mình theo thời gian thực.",
-                "Enable Monitor only while wearing wired headphones to avoid acoustic feedback."));
+                "Chưa nghe giọng mình", "Not listening to yourself",
+                "Đeo tai nghe có dây rồi hãy bật Nghe giọng mình.",
+                "Put on wired headphones before turning on Hear myself."));
         }
         else if (monDev is null || !monDev.IsAvailable)
         {
             items.Add(MakeItem(
                 "monitor", isEn,
-                "Nghe thử Tai nghe (Monitor)", "Headphone Monitor",
+                "Tai nghe", "Headphones",
                 HealthSeverity.ActionRequired,
-                "Đã bật Monitor nhưng thiếu thiết bị đầu ra", "Monitor ON without valid output device",
-                "Hãy chọn tai nghe ở mục Monitor hoặc tắt Monitor.",
-                "Select a valid headphone endpoint or turn Monitor off."));
+                "Không thấy tai nghe đã chọn", "The chosen headphones are missing",
+                "Chọn lại tai nghe ở cuối cửa sổ, hoặc tắt Nghe giọng mình.",
+                "Pick your headphones again at the bottom, or turn off Hear myself."));
         }
         else if (monDev.IsLikelySpeaker || RoutingValidator.IsLikelySpeakerName(monDev.FriendlyName))
         {
             items.Add(MakeItem(
                 "monitor", isEn,
-                "Nghe thử Tai nghe (Monitor)", "Headphone Monitor",
+                "Tai nghe", "Headphones",
                 HealthSeverity.Warning,
-                $"Cảnh báo hú âm: {monDev.FriendlyName}", $"Feedback risk: {monDev.FriendlyName}",
-                "Bạn đang bật Monitor ra loa ngoài — tiếng loa dội lại vào Mic có thể gây tiếng hú lớn! Hãy chuyển sang tai nghe.",
-                "Monitoring through speakers can cause loud acoustic feedback into your mic. Switch to headphones."));
+                $"Đang phát ra loa: {monDev.FriendlyName}", $"Playing on speakers: {monDev.FriendlyName}",
+                "Tiếng từ loa lọt lại vào mic sẽ hú lên rất to. Chuyển sang tai nghe nhé.",
+                "Speaker sound leaking into the mic will howl. Switch to headphones."));
         }
         else if (monDev.IsLikelyBluetooth || RoutingValidator.IsLikelyBluetoothName(monDev.FriendlyName))
         {
             items.Add(MakeItem(
                 "monitor", isEn,
-                "Nghe thử Tai nghe (Monitor)", "Headphone Monitor",
+                "Tai nghe", "Headphones",
                 HealthSeverity.Warning,
-                $"Tai nghe Bluetooth trễ cao: {monDev.FriendlyName}", $"Bluetooth latency notice: {monDev.FriendlyName}",
-                "Tai nghe Bluetooth thường trễ 100–220 ms khiến nghe giọng mình hơi vang chậm. Tai nghe có dây cho trải nghiệm tốt nhất.",
-                "Bluetooth headphones typically add 100–220 ms delay during live monitoring. Wired headphones are recommended."));
+                $"{monDev.FriendlyName} nối qua Bluetooth", $"{monDev.FriendlyName} is on Bluetooth",
+                "Bạn sẽ nghe giọng mình chậm một nhịp. Tai nghe có dây thì không bị.",
+                "You will hear yourself a beat late. Wired headphones avoid that."));
         }
         else
         {
             items.Add(MakeItem(
                 "monitor", isEn,
-                "Nghe thử Tai nghe (Monitor)", "Headphone Monitor",
+                "Tai nghe", "Headphones",
                 HealthSeverity.Ok,
-                $"Đang bật qua {monDev.FriendlyName}", $"Active on {monDev.FriendlyName}",
-                "Âm lượng Monitor độc lập, không làm thay đổi thiết bị mặc định của Windows.",
-                "Independent Monitor volume; Windows default audio devices remain untouched."));
+                $"Đang nghe qua {monDev.FriendlyName}", $"Listening on {monDev.FriendlyName}",
+                "Chỉnh to nhỏ ở đây không ảnh hưởng âm lượng của Windows.",
+                "Volume here does not change your Windows volume."));
         }
 
         // 4. Virtual Cable & Discord/Meet Route Check
@@ -187,22 +185,22 @@ public static class AudioHealthCheckService
         {
             items.Add(MakeItem(
                 "cable", isEn,
-                "Đường Virtual Mic (Discord / Meet)", "Virtual Audio Cable Route",
+                "Gọi nhóm", "Group calls",
                 settings.VirtualRouteEnabled ? HealthSeverity.ActionRequired : HealthSeverity.Warning,
-                "Chưa cài Virtual Audio Cable trên máy", "No external Virtual Audio Cable installed",
-                "Chế độ thu âm/Karaoke nội bộ vẫn chạy 100%. Nếu muốn dùng trong Discord/Meet, xem hướng dẫn cài VB-CABLE bên cạnh.",
-                "Local recording, Karaoke, Soundboard, and Quick Check work 100%. Install VB-CABLE only if routing to Discord/Meet."));
+                "Chưa có dây cáp ảo", "No virtual cable yet",
+                "Chỉ cần khi muốn dùng giọng đã đổi trong Discord hay Meet. Thu âm và hát không cần.",
+                "Only needed for using your changed voice in Discord or Meet. Recording and singing work without it."));
         }
         else if (!settings.VirtualRouteEnabled)
         {
             items.Add(MakeItem(
                 "cable", isEn,
-                "Đường Virtual Mic (Discord / Meet)", "Virtual Audio Cable Route",
+                "Gọi nhóm", "Group calls",
                 HealthSeverity.Ok,
-                $"Sẵn sàng ({cableDiag.RecommendedRenderEndpoint?.FriendlyName}) — Đang TẮT",
-                $"Detected ({cableDiag.RecommendedRenderEndpoint?.FriendlyName}) — Currently OFF",
-                "Bật 'Đưa giọng qua Virtual Mic' và chọn CABLE Output làm Mic trong Discord/Meet khi cần gọi thoại.",
-                "Enable 'Route to Virtual Mic' and select CABLE Output as your Microphone in Discord/Meet when needed."));
+                $"Đã có {cableDiag.RecommendedRenderEndpoint?.FriendlyName}, đang tắt",
+                $"Found {cableDiag.RecommendedRenderEndpoint?.FriendlyName}, turned off",
+                "Khi cần gọi, bật Gửi giọng vào cuộc gọi trong mục Gọi nhóm.",
+                "Turn on Send my voice to the call when you need it."));
         }
         else
         {
@@ -211,20 +209,20 @@ public static class AudioHealthCheckService
             {
                 items.Add(MakeItem(
                     "cable", isEn,
-                    "Đường Virtual Mic (Discord / Meet)", "Virtual Audio Cable Route",
+                    "Gọi nhóm", "Group calls",
                     HealthSeverity.ActionRequired,
-                    "Lỗi cấu hình vòng lặp (Feedback Loop)", "Feedback Route Loop Blocked",
-                    routeCheck.Message, "Input and output cannot share the same Virtual Cable loopback pair."));
+                    "Tiếng đang chạy vòng tròn", "The sound is going in a circle",
+                    routeCheck.Message, "The mic and the output cannot be the same virtual cable."));
             }
             else
             {
                 items.Add(MakeItem(
                     "cable", isEn,
-                    "Đường Virtual Mic (Discord / Meet)", "Virtual Audio Cable Route",
+                    "Gọi nhóm", "Group calls",
                     HealthSeverity.Ok,
-                    "Đang phát sang Virtual Cable Render", "Streaming to Virtual Cable Render",
-                    "Dùng nút 'Kiểm tra thu thử CABLE Output (5s)' bên dưới hoặc kiểm tra thanh Mic trong Discord/Meet để xác nhận.",
-                    "Use the 'Probe CABLE Output (5s)' button below or check Discord/Meet's input meter to confirm reception."));
+                    "Đang gửi giọng vào dây cáp ảo", "Sending your voice to the virtual cable",
+                    "Bấm Kiểm tra dây cáp trong mục Gọi nhóm để chắc là tiếng đã tới nơi.",
+                    "Press Test the cable to be sure the sound arrives."));
             }
         }
 
@@ -234,30 +232,30 @@ public static class AudioHealthCheckService
         {
             items.Add(MakeItem(
                 "perf", isEn,
-                "Độ ổn định Buffer & CPU", "Buffer & CPU Stability",
+                "Máy theo kịp không", "Is the computer keeping up",
                 HealthSeverity.Warning,
-                $"Phát hiện trễ nhịp (Underrun: {meter.UnderrunCount}, Overrun: {meter.OverrunCount})",
-                $"Buffer glitches detected (Underrun: {meter.UnderrunCount}, Overrun: {meter.OverrunCount})",
+                $"Bị khựng {meter.UnderrunCount + meter.OverrunCount} lần",
+                $"Stuttered {meter.UnderrunCount + meter.OverrunCount} times",
                 isSafe
-                    ? "Đang ở chế độ Safe (512 mẫu). Hãy đóng bớt ứng dụng nặng nền nếu tiếng bị ngắt quãng."
-                    : "Nếu máy yếu bị khựng âm thanh khi chạy cùng game/trình duyệt, hãy chuyển Chất lượng sang 'Safe (Ổn định)' trong Cài đặt.",
+                    ? "Đang ở chế độ chắc chắn rồi. Đóng bớt ứng dụng nặng nếu tiếng vẫn ngắt quãng."
+                    : "Vào Cài đặt, chuyển Cách xử lý sang Chắc chắn.",
                 isSafe
-                    ? "Already in Safe (512-sample) mode. Close heavy background apps if audio dropouts persist."
-                    : "Switch Quality Mode to 'safe' in Settings for extra buffer headroom on low-spec laptops."));
+                    ? "Already on the steady setting. Close heavy apps if it still stutters."
+                    : "In Settings, switch Processing to Steady."));
         }
         else
         {
-            var modeVi = isSafe ? "Safe (Buffer 512 — ưu tiên máy yếu)" : "Balanced (Buffer 256 — độ trễ thấp)";
-            var modeEn = isSafe ? "Safe (512 frames — low-spec friendly)" : "Balanced (256 frames — low latency)";
-            var latVi = engineState == EngineState.Live && meter.LatencyMs > 0 ? $" · Ước tính {meter.LatencyMs:F0} ms" : string.Empty;
-            var latEn = engineState == EngineState.Live && meter.LatencyMs > 0 ? $" · Est. {meter.LatencyMs:F0} ms" : string.Empty;
+            var modeVi = isSafe ? "Kịp, đang ưu tiên chắc chắn" : "Kịp, đang ưu tiên nhanh";
+            var modeEn = isSafe ? "Yes, on the steady setting" : "Yes, on the fast setting";
+            var latVi = engineState == EngineState.Live && meter.LatencyMs > 0 ? $", tiếng ra sau {meter.LatencyMs:F0} phần nghìn giây" : string.Empty;
+            var latEn = engineState == EngineState.Live && meter.LatencyMs > 0 ? $", {meter.LatencyMs:F0} ms behind" : string.Empty;
             items.Add(MakeItem(
                 "perf", isEn,
-                "Độ ổn định Buffer & CPU", "Buffer & CPU Stability",
+                "Máy theo kịp không", "Is the computer keeping up",
                 HealthSeverity.Ok,
                 $"{modeVi}{latVi}", $"{modeEn}{latEn}",
-                "Bộ bù lệch xung nhịp tự động (±0.5%) và hàng đợi giới hạn 0-byte-alloc đang hoạt động ổn định.",
-                "Zero-allocation bounded queues and ±0.5% PI clock-drift compensation are operating normally."));
+                "Không bị khựng lần nào đáng kể.",
+                "No stutters worth mentioning."));
         }
 
         return new AudioHealthReport(DateTimeOffset.UtcNow, items);

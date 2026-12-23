@@ -129,7 +129,7 @@ public sealed class VoiceDspGraph : IDspGraph
             : 0.0;
 
         var corr = settings.Correction ?? new PitchCorrectionSettings();
-        _correctionEnabled = corr.Enabled;
+        _correctionEnabled = corr.Enabled || corr.TrackOnly;
         _pitchCorrector.Configure(SampleRate, corr, safeQuality);
         _pitchShifter.Configure(SampleRate, _manualPitchSemitones + _pitchCorrector.CurrentCorrectionSemitones);
 

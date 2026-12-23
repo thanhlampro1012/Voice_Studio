@@ -66,6 +66,9 @@ public sealed class QuickCheckController : IDisposable
     public string? LastErrorMessage { get; private set; }
     public float LastInputPeakDbfs { get; private set; } = -120f;
 
+    /// <summary>Độ to ngay lúc này của câu đang phát lại, từ 0 tới 1. Dùng để miệng gương mặt mở theo tiếng.</summary>
+    public float ReplayLevel => _replayProvider?.CurrentLevel ?? 0f;
+
     /// <summary>
     /// Captures up to 10 seconds of dry + wet voice into RAM, then IMMEDIATELY releases the microphone before returning Ready.
     /// Also supports deterministic injected synthetic/fake capture via CaptureFromSamplesForTest for headless automated tests (V-17).
@@ -90,13 +93,13 @@ public sealed class QuickCheckController : IDisposable
 
             if (string.IsNullOrWhiteSpace(settings.InputEndpointId))
             {
-                LastErrorMessage = "Vui lòng chọn Microphone trước khi chạy Quick Check.";
+                LastErrorMessage = "Chưa chọn mic. Chọn một mic ở cuối cửa sổ trước đã.";
                 return false;
             }
 
             if (!_stateMachine.TryBeginQuickCheckCapture(out qcGen))
             {
-                LastErrorMessage = "Không thể chạy Quick Check khi đang ở chế độ Live hoặc đang Ghi âm.";
+                LastErrorMessage = "Tắt mic trước rồi mới thử giọng được.";
                 return false;
             }
 
@@ -371,7 +374,7 @@ public sealed class QuickCheckController : IDisposable
 
             if (!HasSampleReady || _dryRamBuffer is null || _wetRamBuffer is null)
             {
-                errorMessage = "Chưa có mẫu giọng nói trong RAM để phát thử.";
+                errorMessage = "Chưa có câu nào để nghe lại.";
                 return false;
             }
 
@@ -390,19 +393,19 @@ public sealed class QuickCheckController : IDisposable
 
             if (chosenInfo is null || !chosenInfo.IsAvailable)
             {
-                errorMessage = "Không tìm thấy tai nghe hoặc loa hợp lệ để nghe thử A/B.";
+                errorMessage = "Không thấy tai nghe hay loa để phát lại.";
                 return false;
             }
 
             if (chosenInfo.IsLikelyVirtualCable || RoutingValidator.IsLikelyVirtualCableName(chosenInfo.FriendlyName))
             {
-                errorMessage = "Quick Check không phát vào Virtual Cable để bảo vệ riêng tư. Vui lòng chọn Tai nghe.";
+                errorMessage = "Câu thử không được phát vào dây cáp ảo (Virtual Cable), để người trong cuộc gọi không nghe thấy. Chọn tai nghe nhé.";
                 return false;
             }
 
             if (!_stateMachine.TryPlayQuickCheck(playWet))
             {
-                errorMessage = "Không thể phát thử A/B ở trạng thái hiện tại.";
+                errorMessage = "Chưa phát lại được lúc này.";
                 return false;
             }
 
@@ -430,7 +433,7 @@ public sealed class QuickCheckController : IDisposable
         {
             StopReplayNoLock();
             _stateMachine.StopQuickCheckPlayback();
-            errorMessage = $"Lỗi phát thử A/B: {ex.Message}";
+            errorMessage = $"Không phát lại được: {ex.Message}";
             RaiseStateChanged();
             return false;
         }
@@ -625,6 +628,24 @@ public sealed class QuickCheckController : IDisposable
         public WaveFormat WaveFormat { get; }
 
         public void SetMuted(bool muted) => _muted = muted;
+
+        public float CurrentLevel
+        {
+            get
+            {
+                if (_muted)
+                {
+                    return 0f;
+                }
+                var end = Math.Min(Volatile.Read(ref _position), _resampledMono.Length);
+                var peak = 0f;
+                for (var i = Math.Max(0, end - (_targetFormat.SampleRate / 20)); i < end; i++)
+                {
+                    peak = Math.Max(peak, Math.Abs(_resampledMono[i]));
+                }
+                return Math.Min(1f, peak * _gain);
+            }
+        }
 
         public int Read(Span<byte> buffer)
         {
