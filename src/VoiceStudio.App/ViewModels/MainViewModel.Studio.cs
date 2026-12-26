@@ -431,19 +431,53 @@ public sealed partial class MainViewModel
             return;
         }
 
+        var addedAny = false;
+        SoundboardClipInfo? lastAdded = null;
         foreach (var file in files)
         {
             try
             {
                 var samples = await Task.Run(() => AudioFileVoice.DecodeMono48k(file, SoundClipStore.MaxSeconds));
-                var clip = _soundStore.Add(Path.GetFileNameWithoutExtension(file), samples);
-                LoadPads();
-                StatusBannerMessage = T($"Đã thêm {clip.DisplayNameVi}.", $"Added {clip.DisplayNameEn}.");
+                var clip = await Task.Run(() => _soundStore.Add(Path.GetFileNameWithoutExtension(file), samples));
+                _soundboard.AddClip(clip);
+                lastAdded = clip;
+                addedAny = true;
             }
             catch (Exception ex)
             {
                 StatusBannerMessage = T($"Chưa thêm được {Path.GetFileName(file)}: {ex.Message}", $"Could not add {Path.GetFileName(file)}: {ex.Message}");
             }
+        }
+
+        if (addedAny)
+        {
+            var allUser = await Task.Run(() => _soundStore.LoadAll());
+            RebuildPadsFromClips(allUser);
+            if (lastAdded is not null)
+            {
+                StatusBannerMessage = T($"Đã thêm {lastAdded.DisplayNameVi}.", $"Added {lastAdded.DisplayNameEn}.");
+            }
+        }
+    }
+
+    private void RebuildPadsFromClips(IReadOnlyList<SoundboardClipInfo> userClips)
+    {
+        Pads.Clear();
+        var order = SoundboardSynthesizer.CreateDefaultClips().Select(c => c.Id).ToList();
+        foreach (var user in userClips)
+        {
+            _soundboard.AddClip(user);
+            order.Add(user.Id);
+        }
+
+        var clips = _soundboard.Clips.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in order.Where(clips.ContainsKey))
+        {
+            var clip = clips[id];
+            var i = Pads.Count;
+            var (fill, ink) = PadColors[i % PadColors.Length];
+            Pads.Add(new SoundPad(id, Strings.IsEnglish ? clip.DisplayNameEn : clip.DisplayNameVi, i < 9 ? $"{i + 1}" : i == 9 ? "0" : string.Empty,
+                VoiceLook.Rgb(fill), VoiceLook.Rgb(ink), Guid.TryParse(id, out _)));
         }
     }
 
@@ -553,12 +587,18 @@ public sealed partial class MainViewModel
         if (now is not null)
         {
             now.IsPlaying = true;
-            now.Progress = _previewPlayer!.Progress;
+            var rawProgress = _previewPlayer!.Progress;
+            now.Progress = double.IsFinite(rawProgress) ? Math.Clamp(rawProgress, 0.0, 1.0) : 0.0;
         }
     }
 
-    private double PlayingRowLevel() =>
-        _playingRow is { Peaks: { Length: > 0 } peaks } row ? Math.Min(1, peaks[Math.Min(peaks.Length - 1, (int)(row.Progress * peaks.Length))] * 1.4) : 0;
+    private double PlayingRowLevel()
+    {
+        if (_playingRow is not { Peaks: { Length: > 0 } peaks } row) return 0;
+        var p = double.IsFinite(row.Progress) ? Math.Clamp(row.Progress, 0.0, 0.999999) : 0.0;
+        var idx = Math.Clamp((int)(p * peaks.Length), 0, peaks.Length - 1);
+        return Math.Min(1, peaks[idx] * 1.4);
+    }
 
     public void RenameRecording(RecordingRow row, string name)
     {

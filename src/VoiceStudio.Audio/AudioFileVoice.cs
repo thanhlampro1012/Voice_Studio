@@ -72,7 +72,7 @@ public static class AudioFileVoice
         }
 
         var totalSamples = Math.Max(1.0, stream.TotalTime.TotalSeconds * SampleRate);
-        var draft = targetPath + ".dang-doi";
+        var draft = $"{targetPath}.{Guid.NewGuid():N}.dang-doi";
         long written = 0;
         try
         {
@@ -87,12 +87,13 @@ public static class AudioFileVoice
                 var skip = Math.Max(0, dsp.AlgorithmicLatencySamples);
                 var sourceSamples = 0L;
 
-                void Flush()
+                void Flush(int count = BlockFrames)
                 {
                     dsp.Process(input, output, masterMute: false);
-                    var from = Math.Min(skip, BlockFrames);
+                    var limit = Math.Clamp(count, 0, BlockFrames);
+                    var from = Math.Min(skip, limit);
                     skip -= from;
-                    for (var i = from; i < BlockFrames; i++)
+                    for (var i = from; i < limit; i++)
                     {
                         writer.WriteSample(output[i]);
                         written++;
@@ -120,6 +121,7 @@ public static class AudioFileVoice
                 var tail = (long)(tailSeconds * SampleRate) + Math.Max(0, dsp.AlgorithmicLatencySamples);
                 while (tail > 0)
                 {
+                    token.ThrowIfCancellationRequested();
                     var pad = (int)Math.Min(tail, BlockFrames - filled);
                     Array.Clear(input, filled, pad);
                     filled += pad;
@@ -128,6 +130,13 @@ public static class AudioFileVoice
                     {
                         Flush();
                     }
+                }
+                if (filled > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var remaining = filled;
+                    Array.Clear(input, remaining, BlockFrames - remaining);
+                    Flush(remaining);
                 }
             }
 

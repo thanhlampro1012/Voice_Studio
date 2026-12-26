@@ -51,6 +51,13 @@ public sealed class SoundboardEngine : IAuxiliaryAudioSource
     {
         lock (_triggerLock)
         {
+            for (var i = 0; i < MaxPolyphony; i++)
+            {
+                if (_slots[i].Active && string.Equals(_slots[i].ClipId, clipId, StringComparison.OrdinalIgnoreCase))
+                {
+                    _slots[i].StoppingFadeRemaining = 64;
+                }
+            }
             return _clips.Remove(clipId);
         }
     }
@@ -59,14 +66,17 @@ public sealed class SoundboardEngine : IAuxiliaryAudioSource
     {
         get
         {
-            for (var i = 0; i < MaxPolyphony; i++)
+            lock (_triggerLock)
             {
-                if (_slots[i].Active)
+                for (var i = 0; i < MaxPolyphony; i++)
                 {
-                    return true;
+                    if (_slots[i].Active)
+                    {
+                        return true;
+                    }
                 }
+                return false;
             }
-            return false;
         }
     }
 

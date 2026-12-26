@@ -97,17 +97,29 @@ public sealed class RecordingIndexStore
         }
     }
 
+    private static readonly HashSet<string> ReservedWindowsNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+
     /// <summary>Đổi tên bản thu cả trên đĩa lẫn trong danh sách. Trả về mục đã đổi, hoặc null nếu không tìm thấy.</summary>
     public RecordingEntry? RenameEntry(string id, string newName)
     {
         var clean = string.Join(' ', (newName ?? string.Empty).Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
         if (clean.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
         {
-            clean = clean[..^4].TrimEnd();
+            clean = clean[..^4].TrimEnd().TrimEnd('.');
         }
         if (clean.Length == 0)
         {
             throw new InvalidDataException("Tên không được để trống.");
+        }
+        var stem = clean.Split('.')[0].TrimEnd();
+        if (ReservedWindowsNames.Contains(stem))
+        {
+            throw new InvalidDataException("Tên này trùng tên thiết bị hệ thống Windows. Hãy chọn tên khác.");
         }
         if (clean.Length > 100)
         {

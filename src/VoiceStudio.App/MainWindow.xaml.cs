@@ -96,17 +96,36 @@ public partial class MainWindow : Window
         UpdateMeterTimerRunningState();
     }
 
-    public void RequestExplicitExit()
+    private bool _exitingWithRecording;
+
+    public async void RequestExplicitExit()
     {
+        if (_exitingWithRecording)
+        {
+            return;
+        }
+
         if (_vm.IsRecording)
         {
-            RestoreFromTray();
-            if (!AskDialog.Show(this, T("Đang ghi dở", "Still recording"), T("Lưu bản thu rồi thoát?", "Save the recording and quit?"), T("Lưu rồi thoát", "Save and quit"), T("Ghi tiếp", "Keep recording")))
+            _exitingWithRecording = true;
+            try
             {
-                return;
-            }
+                RestoreFromTray();
+                if (!AskDialog.Show(this, T("Đang ghi dở", "Still recording"), T("Lưu bản thu rồi thoát?", "Save the recording and quit?"), T("Lưu rồi thoát", "Save and quit"), T("Ghi tiếp", "Keep recording")))
+                {
+                    return;
+                }
 
-            _vm.StopAndIndexRecordingAsync().GetAwaiter().GetResult();
+                await _vm.StopAndIndexRecordingAsync();
+            }
+            catch
+            {
+                // Still proceed with shutdown even if indexing throws
+            }
+            finally
+            {
+                _exitingWithRecording = false;
+            }
         }
 
         _explicitExitRequested = true;
@@ -252,13 +271,21 @@ public partial class MainWindow : Window
 
         if (!_smokeExit && _vm.IsRecording)
         {
-            if (!AskDialog.Show(this, T("Đang ghi dở", "Still recording"), T("Lưu bản thu rồi thoát?", "Save the recording and quit?"), T("Lưu rồi thoát", "Save and quit"), T("Ghi tiếp", "Keep recording")))
+            e.Cancel = true;
+            if (_exitingWithRecording)
             {
-                e.Cancel = true;
                 return;
             }
 
-            _vm.StopAndIndexRecordingAsync().GetAwaiter().GetResult();
+            _exitingWithRecording = true;
+            if (!AskDialog.Show(this, T("Đang ghi dở", "Still recording"), T("Lưu bản thu rồi thoát?", "Save the recording and quit?"), T("Lưu rồi thoát", "Save and quit"), T("Ghi tiếp", "Keep recording")))
+            {
+                _exitingWithRecording = false;
+                return;
+            }
+
+            _ = FinishRecordingAndCloseAsync();
+            return;
         }
 
         _meterTimer.Stop();
@@ -270,6 +297,26 @@ public partial class MainWindow : Window
         }
         _hotkeyManager.Dispose();
         Application.Current?.Shutdown(0);
+    }
+
+    private async Task FinishRecordingAndCloseAsync()
+    {
+        try
+        {
+            // Yield past the active Closing event so WPF does not swallow Close() when FinalizeAsync completes synchronously.
+            await Task.Yield();
+            await _vm.StopAndIndexRecordingAsync();
+        }
+        catch
+        {
+            // Ignore finalization error so user can still quit cleanly
+        }
+        finally
+        {
+            _exitingWithRecording = false;
+            _explicitExitRequested = true;
+            Close();
+        }
     }
 
     private void OnExplicitExitClicked(object sender, RoutedEventArgs e) => RequestExplicitExit();
@@ -611,9 +658,16 @@ public partial class MainWindow : Window
 
     private async void OnRecordingDrop(object sender, DragEventArgs e)
     {
-        foreach (var f in DroppedFiles(e))
+        try
         {
-            await _vm.ConvertFileAsync(f);
+            foreach (var f in DroppedFiles(e))
+            {
+                await _vm.ConvertFileAsync(f);
+            }
+        }
+        catch (Exception ex)
+        {
+            _vm.StatusBannerMessage = T($"Chưa đổi được tệp kéo thả: {ex.Message}", $"Could not convert dropped file: {ex.Message}");
         }
     }
 
