@@ -75,9 +75,18 @@ public sealed class SoundClipStore
             var clean = string.IsNullOrWhiteSpace(name) ? "Tiếng mới" : name.Trim();
             var clip = new SoundboardClipInfo(Guid.NewGuid().ToString("D"), clean.Length > 24 ? clean[..24].TrimEnd() : clean, clean.Length > 24 ? clean[..24].TrimEnd() : clean, Normalize(samples48kMono));
             Directory.CreateDirectory(_directory);
-            File.WriteAllBytes(PathOf(clip.Id)!, SoundboardSynthesizer.EncodeMonoPcm16Wav(clip.Samples48kMono));
+            var wavPath = PathOf(clip.Id)!;
+            File.WriteAllBytes(wavPath, SoundboardSynthesizer.EncodeMonoPcm16Wav(clip.Samples48kMono));
             items.Add(new Item { Id = clip.Id, Name = clip.DisplayNameVi });
-            WriteIndex(items);
+            try
+            {
+                WriteIndex(items);
+            }
+            catch
+            {
+                SafeGuard.TryDeleteFile(wavPath);
+                throw;
+            }
             return clip;
         }
     }
@@ -103,13 +112,27 @@ public sealed class SoundClipStore
     /// <summary>Đưa tiếng to nhỏ khác nhau về cùng một mức, chừa khoảng trống cho bộ chặn đỉnh.</summary>
     private static float[] Normalize(float[] samples)
     {
-        var peak = samples.Max(s => Math.Abs(s));
+        var peak = 0f;
+        foreach (var s in samples)
+        {
+            if (float.IsFinite(s))
+            {
+                var mag = Math.Abs(s);
+                if (mag > peak) peak = mag;
+            }
+        }
         if (peak < 1e-4f)
         {
             throw new InvalidDataException("Tệp này không có tiếng.");
         }
         var gain = Math.Min(8f, 0.72f / peak);
-        return [.. samples.Select(s => s * gain)];
+        var normalized = new float[samples.Length];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var s = samples[i];
+            normalized[i] = float.IsFinite(s) ? s * gain : 0f;
+        }
+        return normalized;
     }
 
     // Chỉ nhận mã GUID để không ai chèn được đường dẫn lạ vào tệp danh sách.
@@ -119,7 +142,8 @@ public sealed class SoundClipStore
     {
         try
         {
-            return File.Exists(IndexPath) ? JsonSerializer.Deserialize<List<Item>>(File.ReadAllText(IndexPath, Encoding.UTF8)) ?? [] : [];
+            var raw = File.Exists(IndexPath) ? JsonSerializer.Deserialize<List<Item>>(File.ReadAllText(IndexPath, Encoding.UTF8)) : null;
+            return raw is null ? [] : raw.Where(i => i is not null && !string.IsNullOrWhiteSpace(i.Id)).ToList();
         }
         catch (Exception ex) when (ex is JsonException or IOException)
         {

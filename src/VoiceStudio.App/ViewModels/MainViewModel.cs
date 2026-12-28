@@ -80,6 +80,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private HotkeyChoice? _selectedHotkeyChoice;
     private HotkeyChoice? _selectedMuteHotkeyChoice;
     private string _recordingDiskSpaceText = string.Empty;
+    private readonly SemaphoreSlim _engineOpGate = new(1, 1);
+    private int _padsMutationVersion;
+    private EventHandler<string>? _wasapiWarningHandler;
+    private EventHandler? _audioStateChangedHandler;
+    private EventHandler? _quickCheckStateChangedHandler;
+    private EventHandler? _previewEndedHandler;
+    private EventHandler? _karaokeEndedHandler;
     private bool _disposed;
 
     public MainViewModel(
@@ -164,20 +171,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_audioSession is WasapiAudioSession wasapiSession)
         {
             wasapiSession.AttachAuxiliarySources(_karaoke, _soundboard, _recorder);
-            wasapiSession.RuntimeWarning += (_, msg) => DispatchToUi(() => StatusBannerMessage = msg);
+            _wasapiWarningHandler = (_, msg) => DispatchToUi(() => StatusBannerMessage = msg);
+            wasapiSession.RuntimeWarning += _wasapiWarningHandler;
         }
 
-        _audioSession.StateChanged += (_, _) => DispatchToUi(SyncEngineStatus);
-        _quickCheck.StateChanged += (_, _) => DispatchToUi(SyncQuickCheckStatus);
+        _audioStateChangedHandler = (_, _) => DispatchToUi(SyncEngineStatus);
+        _audioSession.StateChanged += _audioStateChangedHandler;
+        _quickCheckStateChangedHandler = (_, _) => DispatchToUi(SyncQuickCheckStatus);
+        _quickCheck.StateChanged += _quickCheckStateChangedHandler;
         if (_previewPlayer is not null)
         {
-            _previewPlayer.PlaybackEnded += (_, _) => DispatchToUi(() => SyncPlayingRow());
+            _previewEndedHandler = (_, _) => DispatchToUi(() => SyncPlayingRow());
+            _previewPlayer.PlaybackEnded += _previewEndedHandler;
         }
-        _karaoke.TrackEnded += (_, _) => DispatchToUi(() =>
+        _karaokeEndedHandler = (_, _) => DispatchToUi(() =>
         {
             _auxPreview?.StopIfIdle();
             OnPropertyChanged(nameof(IsTrackPlaying));
         });
+        _karaoke.TrackEnded += _karaokeEndedHandler;
 
         LoadPresets();
         LoadPads();
@@ -864,7 +876,47 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SyncPlayingRow();
     }
 
-    public async Task ToggleLiveAsync()
+    private async Task RunEngineOpSerializedAsync(Func<Task> op)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        var entered = false;
+        try
+        {
+            await _engineOpGate.WaitAsync();
+            entered = true;
+            if (_disposed)
+            {
+                return;
+            }
+            await op();
+        }
+        catch (ObjectDisposedException)
+        {
+            // ViewModel đã đóng trong lúc chờ khóa thao tác âm thanh.
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+            {
+                StatusBannerMessage = T($"Lỗi thao tác âm thanh: {ex.Message}", $"Audio operation failed: {ex.Message}");
+                HasErrorBanner = true;
+            }
+        }
+        finally
+        {
+            if (entered)
+            {
+                try { _engineOpGate.Release(); } catch (ObjectDisposedException) { }
+            }
+        }
+    }
+
+    public Task ToggleLiveAsync() => RunEngineOpSerializedAsync(ToggleLiveCoreAsync);
+
+    private async Task ToggleLiveCoreAsync()
     {
         if (IsLive || _audioSession.State == EngineState.Starting)
         {
@@ -894,7 +946,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public async Task ToggleRecordingAsync()
+    public Task ToggleRecordingAsync() => RunEngineOpSerializedAsync(async () =>
     {
         if (IsRecording)
         {
@@ -906,7 +958,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (!IsLive)
         {
             // Bấm Ghi âm nghĩa là muốn thu ngay, nên bật mic luôn thay vì bắt bấm hai lần.
-            await ToggleLiveAsync();
+            await ToggleLiveCoreAsync();
             if (!IsLive)
             {
                 return;
@@ -924,7 +976,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             StatusBannerMessage = T($"Chưa ghi được: {ex.Message}", $"Could not record: {ex.Message}");
             HasErrorBanner = true;
         }
-    }
+    });
 
     public async Task StopAndIndexRecordingAsync()
     {
@@ -1548,13 +1600,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SaveSettingsQuietly();
     }
 
-    private async Task RebindRouteAndRefreshHealthAsync()
+    private Task RebindRouteAndRefreshHealthAsync() => RunEngineOpSerializedAsync(async () =>
     {
         SaveSettingsQuietly();
         await _audioSession.RebindRoutesIfLiveAsync(_settings, CancellationToken.None);
         SyncEngineStatus();
         RefreshDevicesAndHealth();
-    }
+    });
 
     private void SaveSettingsQuietly()
     {
@@ -1685,12 +1737,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             c.Binding.Modifiers.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(binding.Modifiers ?? [])) ?? list[0];
     }
 
-    private static void DispatchToUi(Action action)
+    private void DispatchToUi(Action action)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var app = Application.Current;
         if (app?.Dispatcher is { } disp && !disp.CheckAccess())
         {
-            disp.BeginInvoke(action);
+            disp.BeginInvoke(() =>
+            {
+                if (!_disposed)
+                {
+                    action();
+                }
+            });
         }
         else
         {
@@ -1708,6 +1770,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (_audioSession is WasapiAudioSession wasapiSession && _wasapiWarningHandler is not null)
+        {
+            wasapiSession.RuntimeWarning -= _wasapiWarningHandler;
+        }
+        if (_audioStateChangedHandler is not null)
+        {
+            _audioSession.StateChanged -= _audioStateChangedHandler;
+        }
+        if (_quickCheckStateChangedHandler is not null)
+        {
+            _quickCheck.StateChanged -= _quickCheckStateChangedHandler;
+        }
+        if (_previewPlayer is not null && _previewEndedHandler is not null)
+        {
+            _previewPlayer.PlaybackEnded -= _previewEndedHandler;
+        }
+        if (_karaokeEndedHandler is not null)
+        {
+            _karaoke.TrackEnded -= _karaokeEndedHandler;
+        }
         SafeGuard.TryCancel(_countdownCts);
         SafeGuard.TryDispose(_countdownCts);
         SafeGuard.TryCancel(_convertCts);
@@ -1716,5 +1798,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SafeGuard.TryDispose(_peaksCts);
         SafeGuard.TryCancel(_soundImportCts);
         SafeGuard.TryDispose(_soundImportCts);
+        SafeGuard.TryDispose(_soundImportGate);
+        SafeGuard.TryDispose(_engineOpGate);
     }
 }

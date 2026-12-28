@@ -229,8 +229,8 @@ public sealed partial class MainViewModel
 
         _quickCheck.StopPlaybackOnly();
         SafeGuard.TryDispose(_countdownCts);
-        _countdownCts = new CancellationTokenSource();
-        var token = _countdownCts.Token;
+        var cts = _countdownCts = new CancellationTokenSource();
+        var token = cts.Token;
 
         try
         {
@@ -243,7 +243,10 @@ public sealed partial class MainViewModel
                 await Task.Delay(800, token);
             }
 
-            _isCountingDown = false;
+            if (ReferenceEquals(_countdownCts, cts))
+            {
+                _isCountingDown = false;
+            }
             QuickCheckStatusText = T("Nói đi, mình đang nghe", "Go ahead, listening");
             var progress = new Progress<double>(sec =>
             {
@@ -275,8 +278,11 @@ public sealed partial class MainViewModel
         }
         finally
         {
-            _isCountingDown = false;
-            SyncQuickCheckStatus();
+            if (ReferenceEquals(_countdownCts, cts))
+            {
+                _isCountingDown = false;
+                SyncQuickCheckStatus();
+            }
         }
     }
 
@@ -488,7 +494,15 @@ public sealed partial class MainViewModel
 
             if (addedAny && !_disposed)
             {
-                var allUser = await Task.Run(() => _soundStore.LoadAll());
+                IReadOnlyList<SoundboardClipInfo> allUser;
+                int verBefore;
+                do
+                {
+                    verBefore = Volatile.Read(ref _padsMutationVersion);
+                    allUser = await Task.Run(() => _soundStore.LoadAll());
+                }
+                while (!_disposed && Volatile.Read(ref _padsMutationVersion) != verBefore);
+
                 if (!_disposed)
                 {
                     RebuildPadsFromClips(allUser);
@@ -499,11 +513,15 @@ public sealed partial class MainViewModel
                 }
             }
         }
+        catch (ObjectDisposedException)
+        {
+            // ViewModel đã đóng khi đang nhập âm thanh.
+        }
         finally
         {
             if (gateEntered)
             {
-                _soundImportGate.Release();
+                try { _soundImportGate.Release(); } catch (ObjectDisposedException) { }
             }
         }
     }
@@ -533,6 +551,7 @@ public sealed partial class MainViewModel
     {
         if (pad.IsUser && _soundStore is not null && _soundStore.Remove(pad.Id))
         {
+            Interlocked.Increment(ref _padsMutationVersion);
             _soundboard.RemoveClip(pad.Id);
             LoadPads();
         }
@@ -571,6 +590,7 @@ public sealed partial class MainViewModel
     private void LoadPeaks()
     {
         SafeGuard.TryCancel(_peaksCts);
+        SafeGuard.TryDispose(_peaksCts);
         var cts = _peaksCts = new CancellationTokenSource();
         var todo = Rows.Where(r => r.Peaks is null).Take(60).ToList();
         if (todo.Count == 0)
