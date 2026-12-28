@@ -24,6 +24,7 @@ public sealed partial class MainViewModel
     private CancellationTokenSource? _countdownCts;
     private CancellationTokenSource? _convertCts;
     private CancellationTokenSource? _peaksCts;
+    private CancellationTokenSource? _soundImportCts;
     private double _faceLevel;
     private string _stageCaption = string.Empty;
     private bool _isQuickCheckOpen;
@@ -424,38 +425,85 @@ public sealed partial class MainViewModel
         }
     }
 
+    private readonly SemaphoreSlim _soundImportGate = new(1, 1);
+
     public async Task AddSoundFilesAsync(IEnumerable<string> files)
     {
-        if (_soundStore is null)
+        if (_disposed || _soundStore is null)
         {
             return;
         }
 
+        SafeGuard.TryCancel(_soundImportCts);
+        var gateEntered = false;
         var addedAny = false;
         SoundboardClipInfo? lastAdded = null;
-        foreach (var file in files)
+        try
         {
-            try
+            await _soundImportGate.WaitAsync();
+            gateEntered = true;
+            if (_disposed)
             {
-                var samples = await Task.Run(() => AudioFileVoice.DecodeMono48k(file, SoundClipStore.MaxSeconds));
-                var clip = await Task.Run(() => _soundStore.Add(Path.GetFileNameWithoutExtension(file), samples));
-                _soundboard.AddClip(clip);
-                lastAdded = clip;
-                addedAny = true;
+                return;
             }
-            catch (Exception ex)
+
+            SafeGuard.TryDispose(_soundImportCts);
+            _soundImportCts = new CancellationTokenSource();
+            var ct = _soundImportCts.Token;
+
+            foreach (var file in files)
             {
-                StatusBannerMessage = T($"Chưa thêm được {Path.GetFileName(file)}: {ex.Message}", $"Could not add {Path.GetFileName(file)}: {ex.Message}");
+                if (_disposed || ct.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                try
+                {
+                    var samples = await Task.Run(() => AudioFileVoice.DecodeMono48k(file, SoundClipStore.MaxSeconds), ct);
+                    if (_disposed || ct.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    var clip = await Task.Run(() => _soundStore.Add(Path.GetFileNameWithoutExtension(file), samples), ct);
+                    _soundboard.AddClip(clip);
+                    lastAdded = clip;
+                    addedAny = true;
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    if (_disposed || ct.IsCancellationRequested)
+                    {
+                        break;
+                    }
+
+                    StatusBannerMessage = T($"Chưa thêm được {Path.GetFileName(file)}: {ex.Message}", $"Could not add {Path.GetFileName(file)}: {ex.Message}");
+                }
+            }
+
+            if (addedAny && !_disposed)
+            {
+                var allUser = await Task.Run(() => _soundStore.LoadAll());
+                if (!_disposed)
+                {
+                    RebuildPadsFromClips(allUser);
+                    if (lastAdded is not null)
+                    {
+                        StatusBannerMessage = T($"Đã thêm {lastAdded.DisplayNameVi}.", $"Added {lastAdded.DisplayNameEn}.");
+                    }
+                }
             }
         }
-
-        if (addedAny)
+        finally
         {
-            var allUser = await Task.Run(() => _soundStore.LoadAll());
-            RebuildPadsFromClips(allUser);
-            if (lastAdded is not null)
+            if (gateEntered)
             {
-                StatusBannerMessage = T($"Đã thêm {lastAdded.DisplayNameVi}.", $"Added {lastAdded.DisplayNameEn}.");
+                _soundImportGate.Release();
             }
         }
     }

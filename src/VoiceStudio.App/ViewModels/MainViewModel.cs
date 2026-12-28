@@ -1714,5 +1714,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         SafeGuard.TryDispose(_convertCts);
         SafeGuard.TryCancel(_peaksCts);
         SafeGuard.TryDispose(_peaksCts);
+        SafeGuard.TryCancel(_soundImportCts);
+        SafeGuard.TryDispose(_soundImportCts);
     }
 }
